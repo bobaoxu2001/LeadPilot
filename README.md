@@ -1,36 +1,133 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LeadPilot · 生活服务 AI 私信转化助手
 
-## Getting Started
+> 基于商家知识库、用户意图识别、槽位收集、购买阶段判断和动态留资策略，帮助生活服务商家提高私信有效沟通与线索转化效率。
+>
+> **本产品为面试概念验证 Demo，所有经营数据均为模拟数据，不代表任何真实平台或商家的实际效果。请勿输入真实个人信息。**
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## 一、这个项目解决什么问题
+
+生活服务（家装、婚摄、教培、口腔、家政）线索广告的核心问题，不只是商家回复慢，而是**广告素材、用户意图、商家知识和留资时机之间缺乏协同**：
+
+- 用户点击广告进入私信后无人接待或答非所问 → 开口率、有效会话率低；
+- AI/人工过早索要手机号 → 用户反感、无效线索多；
+- 商家知识零散在客服脑子里 → 回复口径不一致、出现违规承诺；
+- 平台只能看到消耗，看不到"进线 → 留资"漏斗哪一环漏水。
+
+LeadPilot 把这条链路产品化：
+
+```
+广告点击 → 私信到达 → 用户开口 → AI 意图识别 → 知识库检索
+→ 缺失信息追问 → 购买阶段/意向判断 → 动态留资卡 → 必要时转人工
+→ 有效线索 → 漏斗/会话/知识缺口数据回流
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 二、核心功能（6 个页面）
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| 页面 | 路径 | 展示能力 |
+|---|---|---|
+| 经营总览 | `/dashboard` | 8 个核心指标卡、7 级转化漏斗（含最大流失点）、7 日趋势、今日业务诊断、广告组表现 |
+| AI 私信模拟器 | `/simulator` | 手机私信界面 + 5 个预设场景 + 右侧实时 AI 决策解释面板（意图/槽位/知识命中/意向评分/风险/动作） |
+| 商家知识库 | `/knowledge` | 12 类知识 CRUD、搜索筛选、状态与有效期、完整度评分、冲突提示、高频未命中问题 → 一键生成待补充知识 |
+| 意图与策略配置 | `/strategy` | 12 类一级意图（槽位/策略/风险等级）、10 条全局策略、可视化决策流程 |
+| 人工接待工作台 | `/workbench` | 等待队列、AI 会话摘要、推荐话术、一键接管、有效/无效线索标记 |
+| 实验与效果分析 | `/experiments` | A/B 实验设计、显著性检验、护栏指标、分层分析、实验洞察与上线结论 |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### AI 决策引擎（可离线运行）
 
-## Learn More
+三级结构，**没有任何 API Key 时全部核心流程可运行**：
 
-To learn more about Next.js, take a look at the following resources:
+1. **规则层**：关键词加权意图分类（12 类）、正则槽位提取（8 个槽位）、情绪/投诉/承诺类问题检测；
+2. **检索层**：本地知识库关键词检索（只检索"已生效"知识，未命中自动记录）；
+3. **LLM 层（可选）**：配置 `ANTHROPIC_API_KEY` 后用 Claude 润色回复措辞（不改变决策结果），超时/失败自动降级为本地模板。
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+引擎输出结构化决策（意图、置信度、购买阶段、槽位、知识命中、意向评分、风险、下一步动作），全部展示在模拟器右侧面板 —— **可解释，不是黑盒 Prompt**。意向评分为规则化评分，仅用于 Demo。
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 三、技术架构
 
-## Deploy on Vercel
+- **框架**：Next.js 16（App Router, Turbopack）+ React 19 + TypeScript
+- **样式**：Tailwind CSS v4（未引入 shadcn/ui：本项目组件量小，手写轻量组件可避免依赖注入型 CLI 在离线环境的不确定性）
+- **图表**：Recharts；**图标**：Lucide
+- **数据**：本地 TS 模块（`lib/data/`）+ localStorage（知识库 CRUD 持久化），无数据库依赖
+- **测试**：Vitest（18 个引擎单元测试，覆盖 5 个预设场景与护栏策略）
+- **可选 LLM**：`@anthropic-ai/sdk`，仅在配置 Key 时启用，带 8s 超时与静默降级
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+app/                # 6 个页面 + /api/llm 可选润色路由
+lib/engine/         # 决策引擎（纯函数，可单测）
+lib/data/           # 模拟数据：知识库 36 条、意图配置、漏斗/实验/会话
+components/         # 布局与轻量 UI 组件
+tests/              # 引擎单元测试
+docs/               # PRD / 架构 / 指标 / 实验 / 演示脚本 / 路线图
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 四、本地运行
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm test           # 引擎单元测试
+npm run build      # 生产构建
+```
+
+要求 Node.js ≥ 20。**无需任何 API Key 即可完整演示。**
+
+### 可选：启用 LLM 回复润色
+
+```bash
+cp .env.example .env.local
+# 填入 ANTHROPIC_API_KEY=sk-ant-...
+npm run dev
+```
+
+配置后 AI 回复会经 Claude 润色措辞；未配置或调用失败时自动使用本地模板，页面不会因 API 失败而崩溃。
+
+### 部署
+
+标准 Next.js 应用，可直接部署到 Vercel（零配置）或任何支持 Node 的环境：
+
+```bash
+npm run build && npm start        # 自托管
+# 或 vercel deploy                 # Vercel（环境变量在项目设置中配置）
+```
+
+## 五、面试演示路径（推荐顺序）
+
+1. **经营总览**（30s）：先看漏斗和最大流失点 —— 说明这是对商业结果负责的产品；
+2. **AI 私信模拟器**（90s）：点击「场景 A · 价格咨询」，展示槽位追问 → 手动补一句“基础装修，这个月开工” → 动态留资卡出现 → 提交后手机号脱敏；再点「场景 D · 投诉」展示致歉 + 转人工 + 自动摘要；
+3. **人工接待工作台**（20s）：AI 摘要 + 推荐话术 + 无效线索原因标记（数据回流）；
+4. **实验与效果分析**（30s）：显著性 + 护栏指标 + 分层洞察；
+5. 一句话收尾：知识库与策略配置页说明“策略产品化，不藏在 Prompt 里”。
+
+完整脚本（30 秒版 / 3 分钟版 / 5 分钟版 / 被打断的跳转方案）见 [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)。
+
+## 六、数据与合规声明
+
+- 所有指标、实验结果、会话均为**模拟数据**，页面已逐处标注；
+- 不使用任何真实平台内部数据，不使用真实用户隐私数据与真实手机号；
+- 留资手机号仅做前端脱敏展示，不存储、不外呼；
+- AI 不做知识库外的绝对承诺（最低价/确定工期/零甲醛为内置禁止项）；
+- 业务背景使用中性的“生活服务广告平台”，不使用任何平台商标与视觉资产。
+
+## 七、文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [docs/PRD.md](docs/PRD.md) | 产品需求：背景、三方痛点、目标、漏斗、功能、AI 决策、人机协同、风险治理、上线计划 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 产品架构与技术架构、决策引擎设计、数据流 |
+| [docs/METRICS.md](docs/METRICS.md) | 北极星/核心/护栏指标体系与口径定义 |
+| [docs/EXPERIMENT.md](docs/EXPERIMENT.md) | A/B 实验设计：假设、分流、样本量、显著性、护栏、决策规则 |
+| [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | 面试演示脚本（30s / 3min / 5min + 打断应对） |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | 迭代路线图：MVP → 多行业 → 平台化 |
+
+## 八、后续可扩展方向
+
+- **多行业模板**：婚纱摄影 / 教育培训 / 口腔医疗 / 家政服务的意图体系、槽位与合规规则已在架构上预留（意图配置与知识分类均为数据驱动）；
+- **真实检索**：知识检索从关键词升级为向量检索（Embedding + rerank）；
+- **意向模型**：规则化评分升级为在线学习的线索质量模型（以人工标记的有效/无效线索为标签）；
+- **广告联动**：欢迎语/快捷问题与广告素材自动对齐，未命中知识反哺素材与定向优化。
+
+---
+
+*LeadPilot 是一个面向产品经理面试的高完成度概念验证项目，不冒充任何真实平台产品。*
