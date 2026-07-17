@@ -12,16 +12,22 @@ export function useKB() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    let storedKb: KnowledgeEntry[] | null = null;
     try {
       const raw = localStorage.getItem(KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as KnowledgeEntry[];
-        if (Array.isArray(parsed) && parsed.length > 0) setKb(parsed);
+        if (Array.isArray(parsed) && parsed.length > 0) storedKb = parsed;
       }
     } catch {
       // 存储损坏时回退到种子数据
     }
-    setLoaded(true);
+    // 将外部存储同步放入下一任务，避免在 effect 主体内触发级联渲染。
+    const timeoutId = window.setTimeout(() => {
+      if (storedKb) setKb(storedKb);
+      setLoaded(true);
+    }, 0);
+    return () => window.clearTimeout(timeoutId);
   }, []);
 
   const persist = useCallback((next: KnowledgeEntry[]) => {

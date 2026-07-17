@@ -32,14 +32,20 @@ Next.js 16 App Router (Turbopack)
 │   ├── data/intents-config.ts    ← 12 意图配置 + 10 全局策略
 │   ├── data/mock.ts              ← 漏斗/趋势/诊断/会话/实验模拟数据
 │   ├── useKB.ts                  ← 知识库 localStorage 持久化 hook
+│   ├── sessionStore.ts           ← 模拟器/工作台共享会话、人工回复与线索状态 Store
 │   └── types.ts                  ← 全量类型定义
 ├── components/                   ← Sidebar / TopBar / ui / FunnelChart
-└── tests/engine.test.ts          ← Vitest 引擎单测（18 个）
+├── tests/
+│   ├── engine.test.ts            ← Vitest 引擎单元测试（27 个）
+│   └── sessionStore.test.ts      ← Store/SSR/去重/持久化/同步单元测试（6 个）
+├── e2e/leadpilot.e2e.ts          ← Playwright Chromium 主链路（5 条）
+├── playwright.config.ts          ← 自动测试服务器、trace/video/失败截图配置
+└── scripts/                      ← README 截图与演示视频可复现采集脚本
 ```
 
 技术选型理由：
 
-- **全部状态在客户端**：Demo 无需数据库与鉴权，刷新不丢知识库（localStorage），部署零依赖；
+- **Demo 状态在客户端**：无需数据库与鉴权；知识库、跨页接管会话、人工回复与线索标记写入 localStorage，同一浏览器刷新可恢复；
 - **引擎为纯函数** `analyze(text, state, kb) → {decision, nextState}`：可单测、可回放、决策 100% 可解释；
 - **LLM 仅做措辞润色**：决策（意图/动作/留资/转人工）永远由规则引擎产出，保证现场演示的确定性与合规护栏不被模型绕过；
 - **未用 shadcn/ui**：组件量小，手写 200 行 UI 组件比引入代码生成 CLI 更可控（也避免离线环境的安装不确定性）。
@@ -77,7 +83,23 @@ EngineDecision（结构化 JSON）→ 聊天气泡 + 右侧决策面板 + 留资
 
 会话状态 `ConversationState` 跨轮保存：累积槽位、轮次、是否拒绝过留资（拒绝后本会话不再推）、未理解计数、是否已转人工。
 
-## 4. 可选 LLM 接入
+## 4. 模拟器 → 工作台共享会话
+
+```
+模拟器触发 handoff
+  → sessionStore.saveHandoffSession()
+  → 按稳定 session / event ID 去重并写入 localStorage
+  → /workbench?session=<id> 自动选中最新会话
+  → 一键接管 / 推荐回复 / 人工发送 / 有效或无效线索 / 结束会话
+  → sessionStore.updateHandoffSession()
+  → 刷新后恢复，storage 事件同步同浏览器标签页
+```
+
+`lib/sessionStore.ts` 使用带版本号的 envelope 和运行时字段校验，服务端渲染时不访问 `window`。共享会话保存完整消息、意图与槽位、购买阶段、意向分、风险与接管原因、AI 摘要、人工草稿与已发送回复、会话状态、有效/无效线索标记及无效原因。同一接管事件按稳定 ID upsert，避免重复入队。
+
+工作台优先展示共享 Store 中按创建时间由新到旧排列的真实 Demo 会话；`WAITING_SESSIONS` 只作为没有共享会话时的 fallback。以上持久化仅限当前浏览器，不是服务端数据库、跨设备同步或真实 CRM。
+
+## 5. 可选 LLM 接入
 
 - 路由：`POST /api/llm`，输入 `{reply, userMessage, intentLabel}`；
 - 无 `ANTHROPIC_API_KEY` → 立即返回 `{enhanced:false}`（零延迟降级）；
@@ -85,7 +107,15 @@ EngineDecision（结构化 JSON）→ 聊天气泡 + 右侧决策面板 + 留资
 - 客户端 9s AbortController 兜底；任何失败使用本地模板；
 - Key 只存在于服务端环境变量，不进代码、不进客户端。
 
-## 5. 多行业扩展设计
+## 6. 自动化验收与展示素材
+
+- `npm test`：27 个引擎单元测试 + 6 个 Session Store 单元测试，共 33 个；
+- `npm run test:e2e`：Playwright Chromium 覆盖价格咨询到动态留资、拒绝后不再展示、投诉转工作台并刷新恢复、快速切换防串话、重新开始取消在途回复，共 5 条；
+- `playwright.config.ts` 自动启动测试服务器，并在失败时保留 screenshot、trace 与 video；各测试开始前清空 localStorage，且拦截可选 LLM 路由，不依赖真实 API Key；
+- `scripts/capture-readme-screenshots.mjs` 从当前运行页面采集 Dashboard、Simulator、Workbench 三张 README PNG；
+- `scripts/capture-demo-video.mjs` 录制核心流程 WebM，README GIF 是从该次实机流程转换并核验的展示资产。
+
+## 7. 多行业扩展设计
 
 行业差异被收敛到三个数据文件，新增行业不改引擎代码：
 
@@ -95,8 +125,8 @@ EngineDecision（结构化 JSON）→ 聊天气泡 + 右侧决策面板 + 留资
 | 知识分类与种子 | 12 分类 / 36 条 | 每行业一份知识模板（如口腔：项目价格/医生资质/复诊政策） |
 | 合规禁止项 | 最低价/确定工期/零甲醛 | 行业合规词表（如医疗：疗效承诺、医生推荐话术限制） |
 
-## 6. 已知限制（Demo 边界）
+## 8. 已知限制（Demo 边界）
 
 - 意图/槽位为关键词与正则实现，泛化能力有限（真实产品应为 NLU 模型 + 向量检索）；
-- 会话与线索标记不持久化到服务端（刷新后模拟器会话重置，知识库保留）；
+- 已转人工会话、人工回复与线索标记可在同一浏览器刷新恢复，但不持久化到服务端，也不支持跨浏览器或跨设备同步；模拟器中尚未转接的当前对话刷新后会重置；
 - 实验数据为静态模拟，用于展示分析框架而非真实实验平台。

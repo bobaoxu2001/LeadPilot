@@ -20,7 +20,7 @@ export default function FunnelChart() {
             <div className="w-20 text-xs text-gray-500 text-right shrink-0">{step.label}</div>
             <div className="flex-1 min-w-0">
               <div
-                className={`h-8 rounded-md flex items-center px-3 text-xs font-medium text-white transition-all ${
+                className={`h-8 min-w-16 rounded-md flex items-center px-3 text-xs font-medium text-white transition-all ${
                   isWorst ? "bg-amber-500" : "bg-blue-500"
                 }`}
                 style={{ width: `${widthPct}%` }}

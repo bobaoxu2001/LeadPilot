@@ -1,8 +1,12 @@
 # LeadPilot · 生活服务 AI 私信转化助手
 
-> 基于商家知识库、用户意图识别、槽位收集、购买阶段判断和动态留资策略，帮助生活服务商家提高私信有效沟通与线索转化效率。
+**Live Demo：** [https://leadpilot-omega.vercel.app](https://leadpilot-omega.vercel.app) · **[3 分钟面试演示](docs/DEMO_SCRIPT.md#3-分钟标准版)**
+
+> **线上状态：**Vercel Production 已完成干净构建，六个核心页面已通过线上 HTTP 冒烟测试。
 >
-> **本产品为面试概念验证 Demo，所有经营数据均为模拟数据，不代表任何真实平台或商家的实际效果。请勿输入真实个人信息。**
+> **一句话定位：**LeadPilot 用可解释、可配置的 AI 决策，把生活服务广告私信从“用户开口”推进到“有效业务动作、留资或合理转人工”。
+>
+> **数据声明：本项目是面试概念验证 Demo；所有经营指标、实验读数、会话与用户信息均为模拟数据，不代表任何真实平台或商家的实际效果。请勿输入真实个人信息。**
 
 ---
 
@@ -31,8 +35,20 @@ LeadPilot 把这条链路产品化：
 | AI 私信模拟器 | `/simulator` | 手机私信界面 + 5 个预设场景 + 右侧实时 AI 决策解释面板（意图/槽位/知识命中/意向评分/风险/动作） |
 | 商家知识库 | `/knowledge` | 12 类知识 CRUD、搜索筛选、状态与有效期、完整度评分、冲突提示、高频未命中问题 → 一键生成待补充知识 |
 | 意图与策略配置 | `/strategy` | 12 类一级意图（槽位/策略/风险等级）、10 条全局策略、可视化决策流程 |
-| 人工接待工作台 | `/workbench` | 等待队列、AI 会话摘要、推荐话术、一键接管、有效/无效线索标记 |
-| 实验与效果分析 | `/experiments` | A/B 实验设计、显著性检验、护栏指标、分层分析、实验洞察与上线结论 |
+| 人工接待工作台 | `/workbench` | 模拟器接管队列、AI 会话摘要、推荐话术、一键接管、回复与有效/无效线索状态持久化 |
+| 实验与效果分析 | `/experiments` | 商家级分层随机、组合方案实验、聚类效应说明、护栏指标、分层分析与第二阶段消融计划 |
+
+## 产品截图与演示素材
+
+以下三个固定引用均来自当前版本的真实运行页面，由 Playwright 实机采集，不使用设计稿图片冒充。
+
+| 经营总览 | AI 私信模拟器 | 人工接待工作台 |
+|---|---|---|
+| ![LeadPilot 经营总览实机截图](public/screenshots/dashboard.png) | ![LeadPilot AI 私信模拟器实机截图](public/screenshots/simulator.png) | ![LeadPilot 人工接待工作台实机截图](public/screenshots/workbench.png) |
+
+![LeadPilot 23 秒核心流程实机演示](public/demo/leadpilot-demo.gif)
+
+这段 23 秒 GIF 由当前本地应用实机录制并核验，依次展示价格咨询、动态留资、投诉转人工、工作台接管与线索标记；内容均为模拟数据。
 
 ### AI 决策引擎（可离线运行）
 
@@ -49,8 +65,8 @@ LeadPilot 把这条链路产品化：
 - **框架**：Next.js 16（App Router, Turbopack）+ React 19 + TypeScript
 - **样式**：Tailwind CSS v4（未引入 shadcn/ui：本项目组件量小，手写轻量组件可避免依赖注入型 CLI 在离线环境的不确定性）
 - **图表**：Recharts；**图标**：Lucide
-- **数据**：本地 TS 模块（`lib/data/`）+ localStorage（知识库 CRUD 持久化），无数据库依赖
-- **测试**：Vitest（18 个引擎单元测试，覆盖 5 个预设场景与护栏策略）
+- **数据**：本地 TS 模块（`lib/data/`）+ localStorage（知识库与 Demo 会话状态持久化），无数据库依赖；状态仅在当前浏览器保存，不冒充服务端多端同步
+- **测试**：Vitest（27 个引擎 + 6 个 Session Store 单元测试，共 33 个）+ Playwright / Chromium（5 条核心端到端流程）
 - **可选 LLM**：`@anthropic-ai/sdk`，仅在配置 Key 时启用，带 8s 超时与静默降级
 
 ```
@@ -58,7 +74,9 @@ app/                # 6 个页面 + /api/llm 可选润色路由
 lib/engine/         # 决策引擎（纯函数，可单测）
 lib/data/           # 模拟数据：知识库 36 条、意图配置、漏斗/实验/会话
 components/         # 布局与轻量 UI 组件
-tests/              # 引擎单元测试
+tests/              # 引擎与共享会话 Store 单元测试
+e2e/                # Playwright 核心演示链路与异步竞态测试
+scripts/            # README 截图与演示录屏的可复现采集脚本
 docs/               # PRD / 架构 / 指标 / 实验 / 演示脚本 / 路线图
 ```
 
@@ -66,12 +84,16 @@ docs/               # PRD / 架构 / 指标 / 实验 / 演示脚本 / 路线图
 
 ```bash
 npm install
+npx playwright install chromium  # 首次运行 E2E 前安装浏览器
 npm run dev        # http://localhost:3000
-npm test           # 引擎单元测试
+npm test           # 单元测试
 npm run build      # 生产构建
+npm run test:e2e   # Chromium 端到端测试
 ```
 
-要求 Node.js ≥ 20。**无需任何 API Key 即可完整演示。**
+Linux CI 或全新 Linux 环境可使用 `npx playwright install --with-deps chromium`，同时安装 Chromium 所需的系统依赖。
+
+要求 Node.js ≥ 20.9.0（与当前 Next.js 版本一致）。**无需任何 API Key 即可完整演示。**
 
 ### 可选：启用 LLM 回复润色
 
@@ -85,20 +107,24 @@ npm run dev
 
 ### 部署
 
-标准 Next.js 应用，可直接部署到 Vercel（零配置）或任何支持 Node 的环境：
+这是标准 Next.js Node.js 应用。核心流程不依赖 API Key、数据库、绝对本地路径或真实外部服务；可部署到 Vercel，也可在任何支持 Node.js 的环境自托管：
 
 ```bash
 npm run build && npm start        # 自托管
-# 或 vercel deploy                 # Vercel（环境变量在项目设置中配置）
+# 或 vercel --prod                 # 发布到 Vercel Production
 ```
 
-## 五、面试演示路径（推荐顺序）
+Vercel 项目根目录设为仓库根目录，构建命令使用 `npm run build`。`ANTHROPIC_API_KEY` 与 `LLM_MODEL` 都是可选的服务端环境变量；未配置时自动使用本地模板，不影响构建和核心演示。真实 Key 只能放在本地 `.env.local` 或 Vercel 项目设置中，不能提交到仓库，也不能使用 `NEXT_PUBLIC_` 前缀。
+
+当前线上地址为 [leadpilot-omega.vercel.app](https://leadpilot-omega.vercel.app)，已完成 Dashboard、Simulator、Knowledge、Strategy、Workbench 和 Experiments 六个页面的线上冒烟测试。
+
+## 五、3 分钟面试演示（推荐顺序）
 
 1. **经营总览**（30s）：先看漏斗和最大流失点 —— 说明这是对商业结果负责的产品；
 2. **AI 私信模拟器**（90s）：点击「场景 A · 价格咨询」，展示槽位追问 → 手动补一句“基础装修，这个月开工” → 动态留资卡出现 → 提交后手机号脱敏；再点「场景 D · 投诉」展示致歉 + 转人工 + 自动摘要；
-3. **人工接待工作台**（20s）：AI 摘要 + 推荐话术 + 无效线索原因标记（数据回流）；
-4. **实验与效果分析**（30s）：显著性 + 护栏指标 + 分层洞察；
-5. 一句话收尾：知识库与策略配置页说明“策略产品化，不藏在 Prompt 里”。
+3. **人工接待工作台**（20s）：从模拟器进入刚转入的会话，展示 AI 摘要、推荐话术与接管状态持久化；
+4. **实验与效果分析**（30s）：说明商家级分层随机、第一阶段 bundled 结论边界、聚类效应与护栏；
+5. **总结**（10s）：知识与策略产品化，不藏在 Prompt 里；组合方案验证业务价值，单点增益留给第二阶段消融。
 
 完整脚本（30 秒版 / 3 分钟版 / 5 分钟版 / 被打断的跳转方案）见 [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)。
 
@@ -117,7 +143,7 @@ npm run build && npm start        # 自托管
 | [docs/PRD.md](docs/PRD.md) | 产品需求：背景、三方痛点、目标、漏斗、功能、AI 决策、人机协同、风险治理、上线计划 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 产品架构与技术架构、决策引擎设计、数据流 |
 | [docs/METRICS.md](docs/METRICS.md) | 北极星/核心/护栏指标体系与口径定义 |
-| [docs/EXPERIMENT.md](docs/EXPERIMENT.md) | A/B 实验设计：假设、分流、样本量、显著性、护栏、决策规则 |
+| [docs/EXPERIMENT.md](docs/EXPERIMENT.md) | 商家级分层随机、bundled 实验、聚类稳健推断、护栏与 2A/2B/2C 消融计划 |
 | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | 面试演示脚本（30s / 3min / 5min + 打断应对） |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 迭代路线图：MVP → 多行业 → 平台化 |
 

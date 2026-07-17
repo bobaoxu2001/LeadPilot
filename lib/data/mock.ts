@@ -15,8 +15,8 @@ export const FUNNEL_STEPS = [
 export const KPI_CARDS = [
   { label: "今日私信进线", value: "8,200", delta: "+6.3%", up: true, hint: "广告点击带来的私信到达数" },
   { label: "用户开口率", value: "61.0%", delta: "-4.2%", up: false, hint: "私信到达后发出首条消息的比例" },
-  { label: "有效会话率", value: "75.0%", delta: "+2.1%", up: true, hint: "开口用户中 ≥3 轮且命中业务意图的比例" },
-  { label: "留资转化率", value: "18.4%", delta: "+1.8%", up: true, hint: "私信进线 → 留资提交" },
+  { label: "有效会话率", value: "75.0%", delta: "+2.1%", up: true, hint: "命中有效业务意图，并至少完成一项有效业务动作的比例" },
+  { label: "开口→留资转化率", value: "18.4%", delta: "+1.8%", up: true, hint: "留资提交 / 用户开口（920 / 5,000）" },
   { label: "有效线索率", value: "75.0%", delta: "+3.0%", up: true, hint: "留资中电话可联通且需求真实的比例" },
   { label: "单条有效线索成本", value: "¥52.2", delta: "-8.5%", up: true, hint: "今日消耗 ¥36,018 / 690 条有效线索" },
   { label: "AI 接待比例", value: "82.6%", delta: "+5.4%", up: true, hint: "由 AI 完成首响与主要接待的会话占比" },
@@ -24,13 +24,13 @@ export const KPI_CARDS = [
 ];
 
 export const TREND_7D = [
-  { day: "07-11", 开口率: 57, 留资转化率: 15.2, 有效线索率: 70 },
-  { day: "07-12", 开口率: 58, 留资转化率: 15.8, 有效线索率: 71 },
-  { day: "07-13", 开口率: 60, 留资转化率: 16.5, 有效线索率: 72 },
-  { day: "07-14", 开口率: 63, 留资转化率: 17.1, 有效线索率: 74 },
-  { day: "07-15", 开口率: 64, 留资转化率: 17.6, 有效线索率: 73 },
-  { day: "07-16", 开口率: 65, 留资转化率: 18.0, 有效线索率: 74 },
-  { day: "07-17", 开口率: 61, 留资转化率: 18.4, 有效线索率: 75 },
+  { day: "07-11", 开口率: 57, 开口留资率: 15.2, 有效线索率: 70 },
+  { day: "07-12", 开口率: 58, 开口留资率: 15.8, 有效线索率: 71 },
+  { day: "07-13", 开口率: 60, 开口留资率: 16.5, 有效线索率: 72 },
+  { day: "07-14", 开口率: 63, 开口留资率: 17.1, 有效线索率: 74 },
+  { day: "07-15", 开口率: 64, 开口留资率: 17.6, 有效线索率: 73 },
+  { day: "07-16", 开口率: 65, 开口留资率: 18.0, 有效线索率: 74 },
+  { day: "07-17", 开口率: 61, 开口留资率: 18.4, 有效线索率: 75 },
 ];
 
 export const DIAGNOSIS = [
@@ -48,9 +48,9 @@ export const DIAGNOSIS = [
   },
   {
     level: "info" as const,
-    title: "AI 动态留资策略实验组表现优于对照组",
-    detail: "实验进行 14 天：实验组留资提交率 39% vs 对照组 31%，且无效线索率更低。详见「实验分析」页。",
-    action: "建议：评估通过后对家装行业新商家灰度放量至 50%。",
+    title: "AI 动态接待组合方案实验组表现优于对照组",
+    detail: "实验进行 14 天：模拟主指标「私信到达→有效线索」为实验组 9.2% vs 对照组 7.0%，且护栏未触发预注册中止线。详见「实验分析」页。",
+    action: "建议：真实商家级数据完成聚类稳健分析且全部护栏未越线后，再评估灰度放量。",
   },
 ];
 
@@ -182,53 +182,68 @@ export const WAITING_SESSIONS: WaitingSession[] = [
 // ===== 实验分析模拟数据 =====
 
 export const EXPERIMENT_META = {
-  name: "AI 动态欢迎语与动态留资策略实验",
+  name: "AI 动态接待组合方案实验",
   id: "EXP-2026-0703",
   status: "进行中（第 14 天）",
   duration: "2026-07-03 ~ 2026-07-17（计划 21 天）",
   traffic: "家装行业私信流量 20%（对照 10% / 实验 10%）",
   sampleControl: 12480,
   sampleTreatment: 12513,
+  primaryMetric: "私信到达 → 有效线索转化率",
+  primaryDefinition: "有效线索数 / 私信到达数（按最初商家分组做 ITT）",
+  primaryControlLeads: 873,
+  primaryTreatmentLeads: 1150,
   hypothesis:
-    "根据广告素材生成欢迎语、根据用户意图生成快捷问题、根据购买阶段与槽位完整度动态展示留资卡，可以在不增加无效线索的前提下提升开口率与留资率。",
+    "动态欢迎语、动态快捷问题与动态留资的组合方案，可以在不触发体验和合规护栏的前提下提升私信到达至有效线索的转化率。",
   control: ["固定欢迎语", "固定快捷问题", "固定在第二轮展示留资卡"],
   treatment: ["根据广告素材生成欢迎语", "根据用户意图生成快捷问题", "根据购买阶段和槽位完整度动态展示留资卡"],
 };
 
 export const EXPERIMENT_METRICS = [
-  { metric: "用户开口率", control: 55, treatment: 61, lift: "+10.9%", ci: "[+8.2%, +13.6%]", pValue: "< 0.001", significant: true },
-  { metric: "有效会话率", control: 67, treatment: 75, lift: "+11.9%", ci: "[+9.1%, +14.7%]", pValue: "< 0.001", significant: true },
-  { metric: "留资提交率", control: 31, treatment: 39, lift: "+25.8%", ci: "[+20.4%, +31.2%]", pValue: "< 0.001", significant: true },
-  { metric: "有效线索率", control: 74, treatment: 80, lift: "+8.1%", ci: "[+4.9%, +11.3%]", pValue: "0.002", significant: true },
-  { metric: "无效线索率", control: 26, treatment: 20, lift: "-23.1%", ci: "[-28.6%, -17.6%]", pValue: "0.002", significant: true },
+  { metric: "私信到达→有效线索", definition: "有效线索 / 私信到达（主指标）", control: 7.0, treatment: 9.2, lift: "+31.4%", ci: "[+18.0%, +44.8%]", pValue: "0.001", significant: true, isPrimary: true },
+  { metric: "用户开口率", definition: "用户开口 / 私信到达", control: 55, treatment: 61, lift: "+10.9%", ci: "[+8.2%, +13.6%]", pValue: "< 0.001", significant: true },
+  { metric: "有效会话率", definition: "有效会话 / 用户开口", control: 67, treatment: 75, lift: "+11.9%", ci: "[+9.1%, +14.7%]", pValue: "< 0.001", significant: true },
+  { metric: "留资提交率", definition: "留资提交 / 留资卡展示", control: 31, treatment: 39, lift: "+25.8%", ci: "[+20.4%, +31.2%]", pValue: "< 0.001", significant: true },
+  { metric: "有效线索率", definition: "有效线索 / 留资提交", control: 74, treatment: 80, lift: "+8.1%", ci: "[+4.9%, +11.3%]", pValue: "0.002", significant: true },
+  { metric: "无效线索率", definition: "无效线索 / 留资提交", control: 26, treatment: 20, lift: "-23.1%", ci: "[-28.6%, -17.6%]", pValue: "0.002", significant: true },
+];
+
+export const EXPERIMENT_DECISION_THRESHOLDS = [
+  { metric: "主指标", rule: "相对提升 ≥10%，且商家聚类稳健 95% CI 下界 >0" },
+  { metric: "AI 错误回答率", rule: "实验组 ≤2.5%，且相对对照上升 ≤0.5 个百分点" },
+  { metric: "用户负反馈率", rule: "相对对照上升 ≤0.5 个百分点" },
+  { metric: "投诉率", rule: "相对对照上升 ≤0.2 个百分点" },
+  { metric: "无效线索率", rule: "相对对照上升 ≤3.0 个百分点" },
+  { metric: "过早索要联系方式比例", rule: "实验组 ≤5.0%" },
+  { metric: "AI 转人工率", rule: "相对对照上升 ≤3.0 个百分点" },
 ];
 
 export const GUARDRAIL_METRICS = [
   { metric: "AI 错误回答率", control: 2.1, treatment: 2.3, status: "正常", note: "差异不显著（p=0.41）" },
   { metric: "用户负反馈率", control: 1.8, treatment: 1.5, status: "正常", note: "实验组略优" },
   { metric: "投诉率", control: 0.6, treatment: 0.5, status: "正常", note: "无恶化" },
-  { metric: "过早索要联系方式比例", control: 8.4, treatment: 3.1, status: "改善", note: "动态留资显著降低过早索要" },
-  { metric: "AI 转人工率", control: 11.2, treatment: 12.6, status: "关注", note: "略升，主要来自承诺类问题主动转人工（符合预期）" },
+  { metric: "过早索要联系方式比例", control: 8.4, treatment: 3.1, status: "改善", note: "组合方案下下降；第一阶段不可归因到单一功能" },
+  { metric: "AI 转人工率", control: 11.2, treatment: 12.6, status: "关注", note: "上升 1.4 个百分点，未越 +3.0pp 门槛；仍需监控人工承接" },
 ];
 
 export const EXPERIMENT_SEGMENTS = [
-  { segment: "价格咨询意图", controlLead: 33, treatmentLead: 44, note: "动态留资时机收益最大" },
-  { segment: "预约量房意图", controlLead: 58, treatmentLead: 71, note: "高意向即时留资显著有效" },
+  { segment: "价格咨询意图", controlLead: 33, treatmentLead: 44, note: "该切片差异较大，需验证交互项" },
+  { segment: "预约量房意图", controlLead: 58, treatmentLead: 71, note: "两组水平均较高，不做单点归因" },
   { segment: "案例浏览意图", controlLead: 12, treatmentLead: 11, note: "低意向用户不宜推留资卡" },
-  { segment: "新商家（<3个月）", controlLead: 27, treatmentLead: 38, note: "人工响应慢，AI 增益更高" },
-  { segment: "大型连锁商家", controlLead: 36, treatmentLead: 41, note: "自有客服团队成熟，增益较小" },
+  { segment: "新商家（<3个月）", controlLead: 27, treatmentLead: 38, note: "该切片点估计差异较大，可能与人工响应能力相关" },
+  { segment: "大型连锁商家", controlLead: 36, treatmentLead: 41, note: "该切片点估计差异较小，需结合区间判断" },
 ];
 
 export const EXPERIMENT_INSIGHTS = [
-  "AI 动态策略对「价格咨询」和「预约量房」意图效果最好，留资率相对提升均超过 20%。",
-  "对低意向的案例浏览用户，过早展示留资卡反而略微降低留资率——动态策略正确地选择了不打扰。",
-  "小商家因人工响应慢，AI 带来的提升明显高于大型连锁商家，建议优先向中小商家放量。",
-  "动态留资在提高留资率的同时降低了无效线索率，说明「在对的时机问对的人」比「多问」更有效。",
-  "AI 转人工率轻微上升来自承诺类问题的主动转人工，属于护栏机制正常工作，不视为负向。",
+  "模拟面板显示组合方案在多个漏斗指标上方向一致；第一阶段只能评价整套方案。",
+  "价格咨询与预约量房切片的点估计差异较大，需检验交互项并控制多重比较。",
+  "新商家与大型连锁的差异可能受人工响应能力影响，不能只凭分层点估计决定放量。",
+  "留资提交率与无效线索率同时改善仍属于组合方案结果，单点贡献需通过后续消融验证。",
+  "AI 转人工率需结合承诺类问题占比和人工响应能力解释，单看越高或越低都不能判断好坏。",
 ];
 
 export const EXPERIMENT_CONCLUSION = {
-  verdict: "建议通过",
+  verdict: "模拟评审：展示读数达到预注册门槛",
   detail:
-    "核心指标全部显著正向，护栏指标无实质恶化。建议先对家装行业中小商家灰度放量至 50%，观察 1 周后全量；同时把「案例浏览意图不推留资卡」固化为全局策略。",
+    "模拟主指标由 7.0% 升至 9.2%（相对 +31.4%），且展示护栏未越线；这不是线上证据。真实实验仍需用商家级原始数据重算聚类稳健区间，单点贡献需由 2A / 2B / 2C 或 factorial design 验证。",
 };

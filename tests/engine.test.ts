@@ -114,16 +114,132 @@ describe("端到端决策：五个预设场景", () => {
   });
 });
 
+describe("留资卡防重复展示", () => {
+  it("首次符合条件时展示并记录清晰的展示状态", () => {
+    let r = analyze("我想最近一个月开工，能不能安排设计师量房？", initialState(), KB_SEED);
+    expect(r.decision.should_show_lead_form).toBe(true);
+    expect(r.nextState.leadFormShown).toBe(true);
+    expect(r.nextState.leadFormShownCount).toBe(1);
+    expect(r.nextState.lastLeadFormShownAtUserTurn).toBe(1);
+    expect(r.nextState.lastLeadFormShownScore).toBe(r.decision.lead_score);
+
+    // 用户未操作留资卡，继续追问预约相关问题
+    r = analyze("帮我预约一下设计师量房吧", r.nextState, KB_SEED);
+    expect(r.decision.should_show_lead_form).toBe(false);
+    expect(r.nextState.leadFormShownCount).toBe(1);
+    expect(r.nextState.lastLeadFormShownAtUserTurn).toBe(1);
+  });
+
+  it("用户提交留资后不再展示", () => {
+    let r = analyze("我想最近一个月开工，能不能安排设计师量房？", initialState(), KB_SEED);
+    expect(r.decision.should_show_lead_form).toBe(true);
+    const state = { ...r.nextState, leadFormSubmitted: true };
+    r = analyze("再帮我预约一次量房", state, KB_SEED);
+    expect(r.decision.should_show_lead_form).toBe(false);
+  });
+
+  it("未操作时：少于 3 个完整间隔用户轮次不再展示", () => {
+    let r = analyze("北京80平旧房，基础装修，这个月开工，预算12万，多少钱", initialState(), KB_SEED);
+    expect(r.decision.should_show_lead_form).toBe(true);
+    r = analyze("瓷砖是什么品牌", r.nextState, KB_SEED); // +1 轮
+    expect(r.decision.should_show_lead_form).toBe(false);
+    r = analyze("预约免费量房，越快越好", r.nextState, KB_SEED); // 中间仅 1 个完整用户轮次
+    expect(r.decision.should_show_lead_form).toBe(false);
+  });
+
+  it("评分明显提升但只有 2 个完整间隔用户轮次时仍不展示", () => {
+    let r = analyze("怎么联系你们？", initialState(), KB_SEED);
+    expect(r.decision.should_show_lead_form).toBe(true);
+    const firstScore = r.decision.lead_score;
+    r = analyze("北京80平的房子，瓷砖是什么品牌", r.nextState, KB_SEED);
+    r = analyze("旧房做基础装修，预算12万", r.nextState, KB_SEED);
+    r = analyze("这个月开工，马上预约设计师量房", r.nextState, KB_SEED);
+    expect(r.decision.lead_score).toBeGreaterThanOrEqual(firstScore + 15);
+    expect(r.decision.should_show_lead_form).toBe(false);
+  });
+
+  it("未操作时：间隔 ≥3 轮且意向明显提升（+15）后允许再次展示", () => {
+    // 第 1 轮：价格咨询触发首次展示
+    let r = analyze("北京80平旧房，基础装修，预算12万，打算装修，多少钱", initialState(), KB_SEED);
+    expect(r.decision.should_show_lead_form).toBe(true);
+    const firstScore = r.decision.lead_score;
+    // 第 2-4 轮：低意向的普通咨询（不触发展示）
+    r = analyze("瓷砖是什么品牌", r.nextState, KB_SEED);
+    expect(r.decision.should_show_lead_form).toBe(false);
+    r = analyze("质保几年", r.nextState, KB_SEED);
+    expect(r.decision.should_show_lead_form).toBe(false);
+    r = analyze("售后响应多快", r.nextState, KB_SEED);
+    expect(r.decision.should_show_lead_form).toBe(false);
+    // 第 5 轮：间隔 ≥3 且主动预约量房（评分大幅提升）→ 允许再次展示
+    r = analyze("行，帮我预约设计师量房，这个月就开工", r.nextState, KB_SEED);
+    expect(r.decision.lead_score).toBeGreaterThanOrEqual(firstScore + 15);
+    expect(r.decision.should_show_lead_form).toBe(true);
+  });
+
+  it("间隔足够但意向无明显提升时不再展示", () => {
+    let r = analyze("北京80平旧房，基础装修，这个月开工，预算12万，约量房", initialState(), KB_SEED);
+    expect(r.decision.should_show_lead_form).toBe(true);
+    // 评分已接近满分，后续同类问题提升有限
+    r = analyze("瓷砖是什么品牌", r.nextState, KB_SEED);
+    r = analyze("质保几年", r.nextState, KB_SEED);
+    r = analyze("售后响应多快", r.nextState, KB_SEED);
+    r = analyze("那价格能优惠点吗", r.nextState, KB_SEED); // 间隔≥3 但评分提升 <15
+    expect(r.decision.should_show_lead_form).toBe(false);
+  });
+
+  it("低意向不会仅靠多轮互动加分机械触发展示", () => {
+    let r = analyze("北京80平旧房基础装修，预算12万，先看看案例", initialState(), KB_SEED);
+    r = analyze("瓷砖是什么品牌", r.nextState, KB_SEED);
+    r = analyze("质保几年", r.nextState, KB_SEED);
+    r = analyze("现在有什么优惠活动", r.nextState, KB_SEED);
+
+    // 含多轮互动加分时总分已过 60，但真实需求信号仍不足。
+    expect(r.decision.lead_score).toBeGreaterThanOrEqual(60);
+    expect(r.decision.should_show_lead_form).toBe(false);
+    expect(r.nextState.leadFormShownCount).toBe(0);
+  });
+
+  it("用户主动索要联系方式时可以首次触发展示", () => {
+    const r = analyze("我想问一下怎么联系你们？", initialState(), KB_SEED);
+    expect(r.decision.intent).toBe("other");
+    expect(r.decision.should_show_lead_form).toBe(true);
+    expect(r.nextState.leadFormShownCount).toBe(1);
+  });
+
+  it("同一会话最多展示两次", () => {
+    let r = analyze("怎么联系你们？", initialState(), KB_SEED);
+    expect(r.decision.should_show_lead_form).toBe(true);
+
+    r = analyze("北京80平的房子，瓷砖是什么品牌", r.nextState, KB_SEED);
+    r = analyze("旧房做基础装修，质保几年", r.nextState, KB_SEED);
+    r = analyze("再给我看看装修案例", r.nextState, KB_SEED);
+    r = analyze("我想问怎么联系你们", r.nextState, KB_SEED);
+    expect(r.decision.should_show_lead_form).toBe(true);
+    expect(r.nextState.leadFormShownCount).toBe(2);
+    const secondShownScore = r.decision.lead_score;
+
+    r = analyze("预算12万，瓷砖是什么品牌", r.nextState, KB_SEED);
+    r = analyze("这个月开工，质保怎么做", r.nextState, KB_SEED);
+    r = analyze("再看看装修案例", r.nextState, KB_SEED);
+    r = analyze("现在预约量房，怎么联系", r.nextState, KB_SEED);
+
+    expect(r.decision.lead_score).toBeGreaterThanOrEqual(secondShownScore + 15);
+    expect(r.decision.should_show_lead_form).toBe(false);
+    expect(r.nextState.leadFormShownCount).toBe(2);
+  });
+});
+
 describe("全局策略护栏", () => {
   it("用户拒绝留资后不再推留资卡", () => {
-    const state = initialState();
-    state.leadFormDeclined = true;
-    const { decision } = analyze("我想约设计师量房，这个月开工", state, KB_SEED);
+    const first = analyze("我想约设计师量房，这个月开工", initialState(), KB_SEED);
+    expect(first.decision.should_show_lead_form).toBe(true);
+    const state = { ...first.nextState, leadFormDeclined: true };
+    const { decision } = analyze("我想再约一次量房", state, KB_SEED);
     expect(decision.should_show_lead_form).toBe(false);
   });
 
   it("多轮补全槽位后价格咨询可推留资卡", () => {
-    let state = initialState();
+    const state = initialState();
     let r = analyze("北京80平旧房装修大概多少钱？", state, KB_SEED);
     r = analyze("基础装修就行，这个月想开工，预算12万", r.nextState, KB_SEED);
     expect(r.decision.lead_score).toBeGreaterThanOrEqual(60);

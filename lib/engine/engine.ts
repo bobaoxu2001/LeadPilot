@@ -34,6 +34,9 @@ export function initialState(): ConversationState {
     stage: "awareness",
     leadScore: 0,
     leadFormShown: false,
+    leadFormShownCount: 0,
+    lastLeadFormShownAtUserTurn: null,
+    lastLeadFormShownScore: null,
     leadFormSubmitted: false,
     leadFormDeclined: false,
     handoff: false,
@@ -160,6 +163,13 @@ export function classifyIntent(text: string): { intent: IntentId; confidence: nu
 const NEGATIVE_WORDS = ["没人回复", "不想再等", "太差", "生气", "失望", "骗", "垃圾", "投诉", "不耐烦", "敷衍", "不专业"];
 const GUARANTEE_WORDS = ["保证", "一定能", "承诺", "百分百", "肯定能", "确保"];
 const FORBIDDEN_ASK = ["最低价", "最便宜", "零甲醛"];
+const EXPLICIT_LEAD_REQUEST = /(联系方式|联系电话|手机号|电话|加微信|怎么联系|如何联系|留个电话)/;
+
+export const LEAD_FORM_POLICY = {
+  maxShows: 2,
+  minInterveningUserTurns: 3,
+  minScoreLift: 15,
+} as const;
 
 export function detectEmotion(text: string): "neutral" | "negative" | "positive" {
   if (NEGATIVE_WORDS.some((w) => text.includes(w))) return "negative";
@@ -336,6 +346,25 @@ export function buildHandoffSummary(state: ConversationState, intent: IntentId, 
   };
 }
 
+// 为人工顾问生成建议话术（转人工时随会话一起交接）
+export function buildSuggestedReply(intent: IntentId, state: ConversationState): string {
+  const s = state.slots;
+  const houseDesc = [s.city, s.area, s.property_type].filter(Boolean).join("");
+  if (intent === "complaint") {
+    return "实在抱歉让您等了这么久，这是我们的问题。我已经看过您之前的咨询记录，现在由我一对一跟进，您上次想确认的问题我马上给您答复，不会再让您重复描述。";
+  }
+  if (intent === "human_request") {
+    return `您好，我是人工顾问小周，已经接手您的咨询${houseDesc ? `（${houseDesc}）` : ""}。您想了解哪方面？我直接为您解答。`;
+  }
+  if (intent === "timeline_inquiry") {
+    return "您好！工期主要看拆改量和施工方案，我们做过类似户型的参考案例。具体是否能满足您的时间要求，需要现场评估管线和拆改情况——我可以先帮您约一次免费上门评估，您看方便吗？";
+  }
+  if (state.stage === "intent" || intent === "book_measure") {
+    return `您好，我是装修顾问小周。看到您${houseDesc ? `想给${houseDesc}做装修、` : ""}${s.timeline ? `计划${s.timeline}开工。` : "有装修计划。"}我们本周还有免费量房档期，您哪天方便？量房后24小时内给您出正式报价。`;
+  }
+  return "您好，我是人工顾问小周，已经了解了您和 AI 助手的沟通内容。我来为您做更详细的解答，您最关心哪一点？";
+}
+
 // ---------- 主入口 ----------
 export function analyze(text: string, prevState: ConversationState, kb: KnowledgeEntry[]): {
   decision: EngineDecision;
@@ -384,6 +413,38 @@ export function analyze(text: string, prevState: ConversationState, kb: Knowledg
   if (intent === "other" && confidence < 0.5) state.notUnderstoodCount = prevState.notUnderstoodCount + 1;
   else state.notUnderstoodCount = 0;
 
+  // ---------- 留资卡展示资格（防重复/防打扰） ----------
+  // 规则：1) 已提交、已拒绝或达到展示上限 → 本会话不再展示；
+  //      2) 已展示但用户未操作 → 至少间隔 3 个用户轮次，且意向评分较上次展示提升 ≥15 才允许再次展示；
+  //      3) 普通咨询遵守意图配置；用户主动预约/索要联系方式时允许触发，但仍受前两条约束。
+  const explicitLeadRequest = intent === "book_measure" || EXPLICIT_LEAD_REQUEST.test(text);
+  const leadFormEligible = (() => {
+    if (state.leadFormSubmitted || state.leadFormDeclined) return false;
+    if (state.leadFormShownCount >= LEAD_FORM_POLICY.maxShows) return false;
+    if (!config.allowLeadForm && !explicitLeadRequest) return false;
+    if (state.leadFormShownCount > 0) {
+      if (state.lastLeadFormShownAtUserTurn === null || state.lastLeadFormShownScore === null) return false;
+      const interveningUserTurns = state.userTurns - state.lastLeadFormShownAtUserTurn - 1;
+      const scoreLift = leadScore - state.lastLeadFormShownScore;
+      if (
+        interveningUserTurns < LEAD_FORM_POLICY.minInterveningUserTurns ||
+        scoreLift < LEAD_FORM_POLICY.minScoreLift
+      ) {
+        return false;
+      }
+    }
+    return true;
+  })();
+
+  // 持续聊天最多贡献 12 分；普通咨询必须在移除这部分互动分后仍达到阈值，
+  // 避免低意向用户仅因多聊几轮而机械触发留资卡。
+  const scoreWithoutTurnBonus = leadScore - Math.min(state.userTurns * 3, 12);
+  const qualifiesForLeadForm =
+    explicitLeadRequest ||
+    (stage !== "awareness" &&
+      scoreWithoutTurnBonus >= 60 &&
+      missing.length <= Math.ceil(config.requiredSlots.length / 2));
+
   // ---------- 动作决策 ----------
   let action: EngineDecision["next_action"];
   let shouldHandoff = false;
@@ -409,10 +470,8 @@ export function analyze(text: string, prevState: ConversationState, kb: Knowledg
   } else if (stage === "awareness" && (intent === "case_inquiry" || /(先看看|随便看|不一定装)/.test(text))) {
     action = "show_case";
   } else if (
-    !state.leadFormDeclined &&
-    !state.leadFormSubmitted &&
-    config.allowLeadForm &&
-    (intent === "book_measure" || (leadScore >= 60 && missing.length <= Math.ceil(config.requiredSlots.length / 2)))
+    leadFormEligible &&
+    qualifiesForLeadForm
   ) {
     action = "show_lead_form";
     showLeadForm = true;
@@ -426,7 +485,12 @@ export function analyze(text: string, prevState: ConversationState, kb: Knowledg
     action = "answer";
   }
 
-  if (showLeadForm) state.leadFormShown = true;
+  if (showLeadForm) {
+    state.leadFormShown = true;
+    state.leadFormShownCount += 1;
+    state.lastLeadFormShownAtUserTurn = state.userTurns;
+    state.lastLeadFormShownScore = leadScore;
+  }
   if (shouldHandoff) state.handoff = true;
 
   const reply = buildReply({ intent, action, hits, missing, slots: state.slots, emotion });

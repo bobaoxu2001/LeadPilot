@@ -117,7 +117,14 @@ export interface ConversationState {
   userTurns: number;
   stage: PurchaseStage;
   leadScore: number;
+  /** 本会话是否曾展示过留资卡 */
   leadFormShown: boolean;
+  /** 本会话累计展示留资卡的次数 */
+  leadFormShownCount: number;
+  /** 上次展示留资卡时的用户轮次（从 1 开始；未展示过为 null） */
+  lastLeadFormShownAtUserTurn: number | null;
+  /** 上次展示留资卡时的意向评分 */
+  lastLeadFormShownScore: number | null;
   leadFormSubmitted: boolean;
   leadFormDeclined: boolean;
   handoff: boolean;
@@ -161,4 +168,14 @@ export interface WaitingSession {
   status: "waiting" | "taken" | "closed";
   leadMark?: "valid" | "invalid";
   invalidReason?: string;
+  /** 会话来源：simulator=从模拟器转入（localStorage 持久化），mock=预置演示数据 */
+  source?: "simulator" | "mock";
+  createdAt?: number;
+  /** 转人工时的结构化上下文（来自决策引擎） */
+  handoffContext?: {
+    slots: Slots;
+    purchaseStage: PurchaseStage;
+    leadScore: number;
+    reason: string;
+  };
 }

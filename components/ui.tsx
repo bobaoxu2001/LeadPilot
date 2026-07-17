@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import { TrendingDown, TrendingUp, Inbox } from "lucide-react";
 
 export function Card({
@@ -74,13 +74,13 @@ export function Badge({
   children,
   tone = "gray",
   className = "",
-}: {
-  children: ReactNode;
+  ...props
+}: HTMLAttributes<HTMLSpanElement> & {
   tone?: keyof typeof BADGE_TONES;
-  className?: string;
 }) {
   return (
     <span
+      {...props}
       className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${BADGE_TONES[tone]} ${className}`}
     >
       {children}
@@ -90,20 +90,15 @@ export function Badge({
 
 export function Button({
   children,
-  onClick,
   variant = "primary",
   size = "md",
   disabled,
   className = "",
   type = "button",
-}: {
-  children: ReactNode;
-  onClick?: () => void;
+  ...props
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "size"> & {
   variant?: "primary" | "secondary" | "ghost" | "danger";
   size?: "sm" | "md";
-  disabled?: boolean;
-  className?: string;
-  type?: "button" | "submit";
 }) {
   const variants = {
     primary: "bg-blue-500 hover:bg-blue-600 text-white disabled:bg-blue-300",
@@ -115,8 +110,8 @@ export function Button({
   const sizes = { sm: "px-2.5 py-1.5 text-xs", md: "px-4 py-2 text-sm" };
   return (
     <button
+      {...props}
       type={type}
-      onClick={onClick}
       disabled={disabled}
       className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
     >

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { Badge, Button, Card } from "@/components/ui";
 import { useKB } from "@/lib/useKB";
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/lib/engine/engine";
 import { DEMO_SCENARIOS } from "@/lib/data/mock";
 import { INTENT_CONFIGS } from "@/lib/data/intents-config";
+import { saveHandoffSession } from "@/lib/sessionStore";
 import type { ChatMessage, ConversationState, EngineDecision, SlotId } from "@/lib/types";
 import {
   RotateCcw,
@@ -29,6 +31,9 @@ import {
 
 let idSeq = 0;
 const nextId = () => `m${Date.now()}_${idSeq++}`;
+const now = () => Date.now();
+const nextConversationId = (runId: number) =>
+  `sim_run_${runId}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
 const WELCOME =
   "您好，欢迎咨询安居焕新家装！我是 AI 装修顾问。您可以直接告诉我房子的城市、面积和状态（新房/旧房），我来帮您估算报价、看案例或预约免费量房。";
@@ -52,29 +57,38 @@ function LeadFormCard({ onSubmit, onDecline, submitted }: {
 
   if (submitted) {
     return (
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-700 flex items-center gap-2">
+      <div
+        data-testid="lead-submitted"
+        className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-700 flex items-center gap-2"
+      >
         <CheckCircle2 className="w-4 h-4" /> 留资已提交，顾问将尽快与您联系（演示数据，不会真实外呼）
       </div>
     );
   }
   return (
-    <div className="rounded-xl border border-blue-200 bg-white p-3.5 space-y-2.5 shadow-sm">
+    <div data-testid="lead-form" className="rounded-xl border border-blue-200 bg-white p-3.5 space-y-2.5 shadow-sm">
       <div className="text-xs font-semibold text-gray-900 flex items-center gap-1.5">
         <Sparkles className="w-3.5 h-3.5 text-blue-500" /> 预约免费量房 / 获取正式报价
       </div>
       <input
+        data-testid="lead-name"
+        aria-label="称呼"
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="称呼（如：王女士）"
         className="w-full rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs focus:outline-none focus:border-blue-400"
       />
       <input
+        data-testid="lead-phone"
+        aria-label="手机号"
         value={phone}
         onChange={(e) => setPhone(e.target.value)}
         placeholder="手机号（请勿输入真实手机号，如 13800001234）"
         className="w-full rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs focus:outline-none focus:border-blue-400"
       />
       <select
+        data-testid="lead-time"
+        aria-label="方便联系时间"
         value={time}
         onChange={(e) => setTime(e.target.value)}
         className="w-full rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:border-blue-400"
@@ -88,6 +102,7 @@ function LeadFormCard({ onSubmit, onDecline, submitted }: {
       {error && <div className="text-[11px] text-red-500">{error}</div>}
       <div className="flex gap-2">
         <Button
+          data-testid="lead-submit"
           size="sm"
           className="flex-1"
           onClick={() => {
@@ -100,7 +115,7 @@ function LeadFormCard({ onSubmit, onDecline, submitted }: {
         >
           提交（脱敏展示）
         </Button>
-        <Button size="sm" variant="ghost" onClick={onDecline}>
+        <Button data-testid="lead-decline" size="sm" variant="ghost" onClick={onDecline}>
           暂不留资
         </Button>
       </div>
@@ -122,10 +137,10 @@ function DecisionPanel({ decision, kbTitles }: { decision: EngineDecision | null
   const slotEntries = Object.entries(decision.slots).filter(([, v]) => v) as [SlotId, string][];
   const riskTone = decision.risk_level === "high" ? "red" : decision.risk_level === "medium" ? "amber" : "green";
   return (
-    <div className="space-y-3.5 text-xs">
+    <div data-testid="decision-panel" className="space-y-3.5 text-xs">
       <section>
         <div className="text-gray-400 mb-1">用户意图</div>
-        <div className="flex items-center gap-2">
+        <div data-testid="decision-intent" className="flex items-center gap-2">
           <Badge tone="blue">{decision.intentLabel}</Badge>
           <span className="text-gray-500">置信度 {(decision.confidence * 100).toFixed(0)}%</span>
         </div>
@@ -144,7 +159,7 @@ function DecisionPanel({ decision, kbTitles }: { decision: EngineDecision | null
         ) : (
           <div className="flex flex-wrap gap-1.5">
             {slotEntries.map(([k, v]) => (
-              <Badge key={k} tone="green">{SLOT_LABELS[k]}：{v}</Badge>
+              <Badge key={k} data-testid={`slot-${k}`} tone="green">{SLOT_LABELS[k]}：{v}</Badge>
             ))}
           </div>
         )}
@@ -180,7 +195,7 @@ function DecisionPanel({ decision, kbTitles }: { decision: EngineDecision | null
         <div className="text-gray-400 mb-1">
           留资意愿评分 <span className="text-gray-300">（规则化意向评分，仅用于 Demo）</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div data-testid="lead-score" data-score={decision.lead_score} className="flex items-center gap-2">
           <div className="flex-1 h-2 rounded-full bg-gray-100 overflow-hidden">
             <div
               className={`h-full rounded-full transition-all duration-500 ${
@@ -205,7 +220,7 @@ function DecisionPanel({ decision, kbTitles }: { decision: EngineDecision | null
       </section>
       <section>
         <div className="text-gray-400 mb-1">推荐下一步动作</div>
-        <div className="flex flex-wrap gap-1.5">
+        <div data-testid="decision-action" className="flex flex-wrap gap-1.5">
           <Badge tone="purple">{ACTION_LABELS[decision.next_action]}</Badge>
           {decision.should_show_lead_form && decision.next_action !== "show_lead_form" && (
             <Badge tone="green">展示留资卡</Badge>
@@ -214,7 +229,7 @@ function DecisionPanel({ decision, kbTitles }: { decision: EngineDecision | null
         </div>
       </section>
       {decision.handoff_summary && (
-        <section className="rounded-lg bg-gray-50 border border-gray-200 p-3 space-y-1.5">
+        <section data-testid="handoff-summary" className="rounded-lg bg-gray-50 border border-gray-200 p-3 space-y-1.5">
           <div className="font-semibold text-gray-700 flex items-center gap-1">
             <Headset className="w-3.5 h-3.5" /> 转人工会话摘要（AI 生成）
           </div>
@@ -232,7 +247,7 @@ function DecisionPanel({ decision, kbTitles }: { decision: EngineDecision | null
 // ---- 主页面 ----
 export default function SimulatorPage() {
   const { kb } = useKB();
-  const [messages, setMessages] = useState<ChatMessage[]>([
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [
     { id: "w0", role: "ai", text: WELCOME, ts: Date.now() },
   ]);
   const [state, setState] = useState<ConversationState>(initialState());
@@ -241,11 +256,26 @@ export default function SimulatorPage() {
   const [decision, setDecision] = useState<EngineDecision | null>(null);
   const [leadSubmitted, setLeadSubmitted] = useState(false);
   const [scenarioId, setScenarioId] = useState<string | null>(null);
+  const [handoffSessionId, setHandoffSessionId] = useState<string | null>(null);
   const chatBoxRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef(state);
-  stateRef.current = state;
+  const messagesRef = useRef(messages);
+  const mountedRef = useRef(true);
+  const conversationRunIdRef = useRef(0);
+  const activeRequestIdRef = useRef(0);
+  const conversationSessionIdRef = useRef(nextConversationId(0));
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const pendingTimeoutsRef = useRef(new Map<ReturnType<typeof setTimeout>, () => void>());
 
   const kbTitles = useMemo(() => new Map(kb.map((e) => [e.id, e.title])), [kb]);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   useEffect(() => {
     // 只滚动聊天容器内部，避免带动整个页面滚动
@@ -253,105 +283,242 @@ export default function SimulatorPage() {
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages, typing]);
 
-  // 可选 LLM 润色：无 API Key 时路由立即返回 enhanced=false，不影响演示节奏
-  const polishReply = async (userMessage: string, d: EngineDecision): Promise<string> => {
+  useEffect(() => {
+    const pendingTimeouts = pendingTimeoutsRef.current;
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      conversationRunIdRef.current += 1;
+      activeRequestIdRef.current += 1;
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      for (const [timeoutId, onCancel] of pendingTimeouts) {
+        clearTimeout(timeoutId);
+        onCancel();
+      }
+      pendingTimeouts.clear();
+    };
+  }, []);
+
+  const cancelPendingAsync = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    for (const [timeoutId, onCancel] of pendingTimeoutsRef.current) {
+      clearTimeout(timeoutId);
+      onCancel();
+    }
+    pendingTimeoutsRef.current.clear();
+  };
+
+  const waitForDemoDelay = (ms: number): Promise<void> =>
+    new Promise((resolve) => {
+      const timeoutId = setTimeout(() => {
+        pendingTimeoutsRef.current.delete(timeoutId);
+        resolve();
+      }, ms);
+      pendingTimeoutsRef.current.set(timeoutId, resolve);
+    });
+
+  // 可选 LLM 润色：无 API Key时立即 fallback；取消、超时和失败都不会改变本地决策。
+  const polishReply = async (
+    userMessage: string,
+    d: EngineDecision,
+    controller: AbortController,
+  ): Promise<string> => {
+    const timeoutId = setTimeout(() => {
+      pendingTimeoutsRef.current.delete(timeoutId);
+      controller.abort();
+    }, 9000);
+    pendingTimeoutsRef.current.set(timeoutId, () => undefined);
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 9000);
       const res = await fetch("/api/llm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reply: d.reply, userMessage, intentLabel: d.intentLabel }),
         signal: controller.signal,
       });
-      clearTimeout(timer);
       if (!res.ok) return d.reply;
       const data = await res.json();
       return data.enhanced && typeof data.reply === "string" ? data.reply : d.reply;
     } catch {
       return d.reply;
+    } finally {
+      clearTimeout(timeoutId);
+      pendingTimeoutsRef.current.delete(timeoutId);
     }
   };
 
-  const runTurn = (text: string, baseState: ConversationState) => {
-    setMessages((m) => [...m, { id: nextId(), role: "user", text, ts: Date.now() }]);
+  const runTurn = async (
+    text: string,
+    baseState: ConversationState,
+    expectedRunId = conversationRunIdRef.current,
+  ) => {
+    if (!mountedRef.current || conversationRunIdRef.current !== expectedRunId) return;
+
+    // 同一时间只允许一个有效请求；旧请求即使晚返回也会被 request/run 双重校验拦截。
+    cancelPendingAsync();
+    const requestId = activeRequestIdRef.current + 1;
+    activeRequestIdRef.current = requestId;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    const userMessage: ChatMessage = { id: nextId(), role: "user", text, ts: now() };
+    const messagesWithUser = [...messagesRef.current, userMessage];
+    messagesRef.current = messagesWithUser;
+    setMessages(messagesWithUser);
     setTyping(true);
-    // 最少 700ms 思考延迟，保证演示节奏
-    const minDelay = new Promise((r) => setTimeout(r, 700));
-    const { decision: d, nextState } = analyze(text, baseState, kb);
-    Promise.all([polishReply(text, d), minDelay]).then(([replyText]) => {
+
+    try {
+      const { decision: d, nextState } = analyze(text, baseState, kb);
+      const [replyText] = await Promise.all([
+        polishReply(text, d, controller),
+        waitForDemoDelay(700),
+      ]);
+
+      const isCurrent =
+        mountedRef.current &&
+        conversationRunIdRef.current === expectedRunId &&
+        activeRequestIdRef.current === requestId;
+      if (!isCurrent) return;
+
+      stateRef.current = nextState;
       setState(nextState);
       setDecision(d);
-      setTyping(false);
-      setMessages((m) => {
-        const out: ChatMessage[] = [
-          ...m,
-          { id: nextId(), role: "ai", text: replyText, ts: Date.now(), leadForm: d.should_show_lead_form, decision: d },
-        ];
-        if (d.should_handoff) {
-          out.push({
+
+      const out: ChatMessage[] = [
+        ...messagesRef.current,
+        {
+          id: nextId(),
+          role: "ai",
+          text: replyText,
+          ts: now(),
+          leadForm: d.should_show_lead_form,
+          decision: d,
+        },
+      ];
+      if (d.should_handoff) {
+        out.push({
+          id: nextId(),
+          role: "system",
+          text: "已为您转接人工顾问，AI 已同步会话摘要，顾问正在赶来…",
+          ts: now(),
+        });
+        const saved = saveHandoffSession(out, d, nextState, {
+          sessionId: conversationSessionIdRef.current,
+          handoffEventId: `${conversationSessionIdRef.current}:${userMessage.id}`,
+          userName: "模拟器用户（现场演示）",
+          adSource: "旧房翻新·工长直签",
+          intentTags: [d.intentLabel],
+        });
+        setHandoffSessionId(saved.id);
+      }
+      messagesRef.current = out;
+      setMessages(out);
+    } catch {
+      const isCurrent =
+        mountedRef.current &&
+        conversationRunIdRef.current === expectedRunId &&
+        activeRequestIdRef.current === requestId;
+      if (isCurrent) {
+        const fallbackMessages: ChatMessage[] = [
+          ...messagesRef.current,
+          {
             id: nextId(),
-            role: "system",
-            text: "已为您转接人工顾问，AI 已同步会话摘要，顾问正在赶来…（可在「人工接待工作台」查看接管视角）",
-            ts: Date.now(),
-          });
-        }
-        return out;
-      });
-    });
+            role: "ai",
+            text: "刚才的回复没有成功生成。您可以再试一次，或直接选择转人工顾问继续咨询。",
+            ts: now(),
+          },
+        ];
+        messagesRef.current = fallbackMessages;
+        setMessages(fallbackMessages);
+      }
+    } finally {
+      if (
+        mountedRef.current &&
+        conversationRunIdRef.current === expectedRunId &&
+        activeRequestIdRef.current === requestId
+      ) {
+        setTyping(false);
+      }
+      if (abortControllerRef.current === controller) abortControllerRef.current = null;
+    }
   };
 
   const send = (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || typing) return;
     setInput("");
-    runTurn(trimmed, stateRef.current);
+    void runTurn(trimmed, stateRef.current);
   };
 
   const restart = (firstMsg?: string, sid?: string) => {
-    setMessages([{ id: "w0", role: "ai", text: WELCOME, ts: Date.now() }]);
-    setState(initialState());
+    conversationRunIdRef.current += 1;
+    activeRequestIdRef.current += 1;
+    cancelPendingAsync();
+    const runId = conversationRunIdRef.current;
+    conversationSessionIdRef.current = nextConversationId(runId);
+    const freshState = initialState();
+    const freshMessages: ChatMessage[] = [{ id: `w${runId}`, role: "ai", text: WELCOME, ts: now() }];
+    stateRef.current = freshState;
+    messagesRef.current = freshMessages;
+    setMessages(freshMessages);
+    setState(freshState);
     setDecision(null);
     setLeadSubmitted(false);
+    setHandoffSessionId(null);
     setTyping(false);
     setScenarioId(sid ?? null);
     if (firstMsg) {
       // 等状态重置后自动发送场景首条消息
-      setTimeout(() => runTurn(firstMsg, initialState()), 100);
+      const timeoutId = setTimeout(() => {
+        pendingTimeoutsRef.current.delete(timeoutId);
+        if (mountedRef.current && conversationRunIdRef.current === runId) {
+          void runTurn(firstMsg, freshState, runId);
+        }
+      }, 100);
+      pendingTimeoutsRef.current.set(timeoutId, () => undefined);
     }
   };
 
   const onLeadSubmit = (name: string, phone: string, time: string) => {
     setLeadSubmitted(true);
-    setState((s) => ({ ...s, leadFormSubmitted: true }));
-    setMessages((m) => [
-      ...m,
+    const nextState = { ...stateRef.current, leadFormSubmitted: true };
+    stateRef.current = nextState;
+    setState(nextState);
+    const nextMessages: ChatMessage[] = [
+      ...messagesRef.current,
       {
         id: nextId(),
         role: "system",
         text: `留资成功：${name} / ${maskPhone(phone)} / ${time} —— 已生成线索，等待顾问跟进（演示数据）`,
-        ts: Date.now(),
+        ts: now(),
       },
       {
         id: nextId(),
         role: "ai",
         text: "已收到您的预约信息！设计师会在约定时间前与您电话确认。量房是免费的，无任何签约要求，您也可以先想好想改造的重点，到时一起沟通。",
-        ts: Date.now(),
+        ts: now(),
       },
-    ]);
+    ];
+    messagesRef.current = nextMessages;
+    setMessages(nextMessages);
   };
 
   const onLeadDecline = () => {
-    setState((s) => ({ ...s, leadFormDeclined: true }));
-    setMessages((m) => [
-      ...m,
+    const nextState = { ...stateRef.current, leadFormDeclined: true };
+    stateRef.current = nextState;
+    setState(nextState);
+    const nextMessages: ChatMessage[] = [
+      ...messagesRef.current,
       {
         id: nextId(),
         role: "ai",
         text: "没问题，不着急～您可以先看看案例和报价说明，有任何问题随时问我。本次会话我不会再主动请您留联系方式。",
-        ts: Date.now(),
+        ts: now(),
       },
-    ]);
+    ];
+    messagesRef.current = nextMessages;
+    setMessages(nextMessages);
   };
 
   const scenario = DEMO_SCENARIOS.find((s) => s.id === scenarioId);
@@ -366,6 +533,7 @@ export default function SimulatorPage() {
             {DEMO_SCENARIOS.map((s) => (
               <button
                 key={s.id}
+                data-testid={`scenario-${s.id}`}
                 onClick={() => restart(s.firstMessage, s.id)}
                 className={`w-full text-left rounded-lg border p-2.5 transition-colors ${
                   scenarioId === s.id
@@ -417,18 +585,24 @@ export default function SimulatorPage() {
                 </div>
               </div>
               <button
+                data-testid="restart-conversation"
                 onClick={() => restart()}
                 className="text-gray-400 hover:text-gray-600 transition-colors"
                 title="重新开始会话"
+                aria-label="重新开始会话"
               >
                 <RotateCcw className="w-4 h-4" />
               </button>
             </div>
-            <div ref={chatBoxRef} className="flex-1 overflow-y-auto px-3.5 py-4 space-y-3 bg-[#f5f6f8]">
+            <div
+              ref={chatBoxRef}
+              data-testid="conversation-messages"
+              className="flex-1 overflow-y-auto px-3.5 py-4 space-y-3 bg-[#f5f6f8]"
+            >
               {messages.map((m) => {
                 if (m.role === "system") {
                   return (
-                    <div key={m.id} className="text-center">
+                    <div key={m.id} data-testid="chat-message" data-role="system" className="text-center">
                       <span className="inline-block text-[10px] text-gray-500 bg-gray-200/70 rounded-full px-3 py-1">
                         {m.text}
                       </span>
@@ -437,7 +611,12 @@ export default function SimulatorPage() {
                 }
                 const isUser = m.role === "user";
                 return (
-                  <div key={m.id} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
+                  <div
+                    key={m.id}
+                    data-testid="chat-message"
+                    data-role={m.role}
+                    className={`flex ${isUser ? "justify-end" : "justify-start"}`}
+                  >
                     <div className={`max-w-[80%] space-y-2`}>
                       <div
                         className={`rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed ${
@@ -448,7 +627,7 @@ export default function SimulatorPage() {
                       >
                         {m.text}
                       </div>
-                      {m.leadForm && (
+                      {m.leadForm && !state.leadFormDeclined && (!handoffSessionId || leadSubmitted) && (
                         <LeadFormCard onSubmit={onLeadSubmit} onDecline={onLeadDecline} submitted={leadSubmitted} />
                       )}
                     </div>
@@ -456,7 +635,7 @@ export default function SimulatorPage() {
                 );
               })}
               {typing && (
-                <div className="flex justify-start">
+                <div data-testid="typing-indicator" className="flex justify-start">
                   <div className="bg-white border border-gray-100 rounded-2xl rounded-bl-md px-4 py-3 shadow-sm">
                     <span className="inline-flex gap-1">
                       <span className="w-1.5 h-1.5 bg-gray-300 rounded-full animate-bounce" />
@@ -473,7 +652,7 @@ export default function SimulatorPage() {
                   <button
                     key={q}
                     onClick={() => send(q)}
-                    disabled={typing}
+                    disabled={typing || Boolean(handoffSessionId)}
                     className="text-[11px] text-blue-600 bg-blue-50 hover:bg-blue-100 disabled:opacity-50 rounded-full px-2.5 py-1 transition-colors"
                   >
                     {q}
@@ -488,14 +667,19 @@ export default function SimulatorPage() {
                 }}
               >
                 <input
+                  data-testid="chat-input"
+                  aria-label="聊天消息"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="输入消息试试（请勿输入真实个人信息）"
+                  disabled={Boolean(handoffSessionId)}
+                  placeholder={handoffSessionId ? "会话已转人工，请前往工作台继续" : "输入消息试试（请勿输入真实个人信息）"}
                   className="flex-1 rounded-full border border-gray-200 px-4 py-2 text-sm focus:outline-none focus:border-blue-400"
                 />
                 <button
+                  data-testid="send-message"
+                  aria-label="发送消息"
                   type="submit"
-                  disabled={typing || !input.trim()}
+                  disabled={typing || Boolean(handoffSessionId) || !input.trim()}
                   className="w-9 h-9 rounded-full bg-blue-500 hover:bg-blue-600 disabled:bg-gray-200 text-white flex items-center justify-center transition-colors"
                 >
                   <Send className="w-4 h-4" />
@@ -504,6 +688,26 @@ export default function SimulatorPage() {
             </div>
           </div>
         </div>
+        {handoffSessionId && (
+          <div
+            data-testid="handoff-status"
+            className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800 shadow-sm"
+          >
+            <div className="flex items-center gap-2 font-semibold">
+              <Headset className="h-4 w-4" /> 已转人工
+            </div>
+            <p className="mt-1.5 leading-relaxed text-red-700">
+              完整会话、AI 摘要、风险说明和建议回复已同步，人工顾问无需让用户重复描述。
+            </p>
+            <Link
+              data-testid="workbench-link"
+              href={`/workbench?session=${encodeURIComponent(handoffSessionId)}`}
+              className="mt-2 inline-flex items-center rounded-lg bg-red-600 px-3 py-1.5 font-medium text-white transition-colors hover:bg-red-700"
+            >
+              前往人工接待工作台
+            </Link>
+          </div>
+        )}
         {scenario && (
           <div className="mt-3 rounded-lg bg-purple-50 border border-purple-200 p-3 text-xs text-purple-700">
             <span className="font-semibold">{scenario.label}</span> · 预期表现：{scenario.expectation}

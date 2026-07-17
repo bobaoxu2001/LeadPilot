@@ -27,9 +27,21 @@ export default function DashboardPage() {
       {/* KPI 卡片 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {KPI_CARDS.map((k) => (
-          <StatCard key={k.label} {...k} />
+          <StatCard
+            key={k.label}
+            {...k}
+            hint={
+              k.label === "有效会话率"
+                ? "开口会话中，命中有效业务意图并至少完成一项有效业务动作的比例"
+                : k.hint
+            }
+          />
         ))}
       </div>
+      <p className="rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs text-blue-700">
+        有效会话口径：命中有效业务意图，并至少完成一项有效业务动作。平均、P50 / P90
+        对话轮次、无效追问轮次和首次解决轮次仅用于诊断，不作为成立门槛。
+      </p>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* 转化漏斗 */}
@@ -51,7 +63,7 @@ export default function DashboardPage() {
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Line type="monotone" dataKey="开口率" stroke="#3b82f6" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="留资转化率" stroke="#10b981" strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="开口留资率" stroke="#10b981" strokeWidth={2} dot={false} />
                 <Line type="monotone" dataKey="有效线索率" stroke="#8b5cf6" strokeWidth={2} dot={false} />
               </LineChart>
             </ResponsiveContainer>
@@ -90,7 +102,7 @@ export default function DashboardPage() {
                 <th className="text-left font-medium py-2 pr-4">广告组</th>
                 <th className="text-right font-medium py-2 px-4">点击</th>
                 <th className="text-right font-medium py-2 px-4">开口率</th>
-                <th className="text-right font-medium py-2 px-4">留资转化率</th>
+                <th className="text-right font-medium py-2 px-4">开口→留资率</th>
                 <th className="text-right font-medium py-2 px-4">线索成本</th>
                 <th className="text-right font-medium py-2 pl-4">趋势</th>
               </tr>
