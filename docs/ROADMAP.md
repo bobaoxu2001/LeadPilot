@@ -7,7 +7,7 @@
 - 6 大页面：经营总览 / 私信模拟器 / 知识库 / 策略配置 / 人工工作台 / 实验分析
 - 动态留资、投诉与承诺类转人工、会话摘要、手机号脱敏
 - `sessionStore` 打通模拟器与工作台；接管、人工回复、有效/无效线索和结束状态在当前浏览器 localStorage 中刷新可恢复
-- 自动化验收：27 个引擎 + 6 个 Session Store 单元测试（共 33 个），以及 5 条 Playwright Chromium 端到端流程
+- 自动化验收：27 个引擎 + 6 个 Session Store + 7 个指标方向与成本口径测试（共 40 个），以及 7 条 Playwright Chromium 端到端流程
 - README 展示资产可复现采集：3 张页面截图脚本 + 核心流程视频脚本；production build 通过
 
 ## Phase 1 · 真实化（上线前 1–2 个月）

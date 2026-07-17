@@ -2,6 +2,14 @@ import { expect, test, type Page } from "@playwright/test";
 
 const PRICE_MESSAGE = "北京80平旧房装修大概多少钱？";
 const COMPLAINT_MESSAGE = "你们上次一直没人回复，我不想再等了。";
+const CORE_ROUTES = [
+  "/dashboard",
+  "/simulator",
+  "/knowledge",
+  "/strategy",
+  "/workbench",
+  "/experiments",
+];
 
 async function waitForTurn(page: Page) {
   await expect(page.getByTestId("typing-indicator")).toBeVisible();
@@ -169,4 +177,75 @@ test("重新开始会取消在途回复并立即恢复可输入状态", async ({
   await expect(messages).not.toContainText(PRICE_MESSAGE);
   await expect(messages).not.toContainText("1100–1500元");
   await expect(messages).toContainText("您好，欢迎咨询安居焕新家装");
+});
+
+test("六个页面统一展示只读演示商家标签，宽窄桌面 Header 均不溢出", async ({ page }) => {
+  test.setTimeout(60_000);
+
+  for (const width of [1440, 900]) {
+    await page.setViewportSize({ width, height: 900 });
+
+    for (const route of CORE_ROUTES) {
+      await page.goto(route);
+
+      const topbar = page.getByTestId("topbar");
+      const merchantLabel = page.getByTestId("demo-merchant-label");
+      await expect(merchantLabel).toContainText("当前演示商家");
+      await expect(merchantLabel).toContainText("安居焕新家装 · 北京");
+      await expect(page.getByRole("button", { name: /安居焕新家装/ })).toHaveCount(0);
+      expect(await merchantLabel.evaluate((element) => element.tagName)).toBe("DIV");
+      expect(await merchantLabel.evaluate((element) => element.tabIndex)).toBe(-1);
+      expect(await topbar.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+
+      const topbarBox = await topbar.boundingBox();
+      expect(topbarBox?.height).toBeLessThanOrEqual(76);
+    }
+  }
+});
+
+test("Dashboard 趋势语义、有效线索成本公式和窄屏表格滚动一致", async ({ page }) => {
+  await page.goto("/dashboard");
+
+  const openRateChange = page
+    .locator('[data-stat-label="用户开口率"]')
+    .getByTestId("change-indicator");
+  await expect(openRateChange).toHaveAttribute("data-direction", "down");
+  await expect(openRateChange).toHaveAttribute("data-impact", "negative");
+  await expect(openRateChange).toHaveAttribute("data-icon", "down");
+  await expect(openRateChange).toHaveClass(/text-red-500/);
+
+  for (const label of ["单条有效线索成本", "商家平均首响时长"]) {
+    const improvingDecrease = page
+      .locator(`[data-stat-label="${label}"]`)
+      .getByTestId("change-indicator");
+    await expect(improvingDecrease).toHaveAttribute("data-direction", "down");
+    await expect(improvingDecrease).toHaveAttribute("data-impact", "positive");
+    await expect(improvingDecrease).toHaveAttribute("data-icon", "down");
+    await expect(improvingDecrease).toHaveClass(/text-emerald-600/);
+  }
+
+  const validSessionChange = page
+    .locator('[data-stat-label="有效会话率"]')
+    .getByTestId("change-indicator");
+  await expect(validSessionChange).toHaveAttribute("data-direction", "up");
+  await expect(validSessionChange).toHaveAttribute("data-impact", "positive");
+  await expect(validSessionChange).toHaveAttribute("data-icon", "up");
+  await expect(validSessionChange).toHaveClass(/text-emerald-600/);
+
+  const costHeader = page.getByRole("columnheader", { name: "单条有效线索成本" });
+  await expect(costHeader).toHaveAttribute("title", "广告消耗 ÷ 有效线索数");
+  await expect(page.getByTestId("effective-lead-cost").first()).toHaveAttribute(
+    "title",
+    "广告消耗 ¥8,520.70 ÷ 139 条有效线索 = ¥61.3",
+  );
+
+  await page.setViewportSize({ width: 900, height: 900 });
+  const tableScroll = page.getByTestId("ad-group-table-scroll");
+  expect(
+    await tableScroll.evaluate(
+      (element) =>
+        getComputedStyle(element).overflowX === "auto" &&
+        element.scrollWidth > element.clientWidth,
+    ),
+  ).toBe(true);
 });

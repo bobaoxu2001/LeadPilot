@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Store, ChevronDown, BadgeInfo } from "lucide-react";
+import { Store, BadgeInfo } from "lucide-react";
 
 const TITLES: Record<string, { title: string; desc: string }> = {
   "/dashboard": { title: "经营总览", desc: "私信转化漏斗与核心经营指标（模拟数据）" },
@@ -17,24 +17,32 @@ export default function TopBar() {
   const key = Object.keys(TITLES).find((k) => pathname.startsWith(k)) ?? "/dashboard";
   const { title, desc } = TITLES[key];
   return (
-    <header className="bg-white border-b border-gray-200 px-6 py-3.5 flex items-center justify-between sticky top-0 z-20">
-      <div>
+    <header
+      className="bg-white border-b border-gray-200 px-6 py-3.5 flex items-center justify-between gap-4 sticky top-0 z-20"
+      data-testid="topbar"
+    >
+      <div className="min-w-0">
         <h1 className="text-lg font-semibold text-gray-900">{title}</h1>
-        <p className="text-xs text-gray-500 mt-0.5">{desc}</p>
+        <p className="text-xs text-gray-500 mt-0.5 truncate">{desc}</p>
       </div>
-      <div className="flex items-center gap-3">
-        <span className="hidden md:inline-flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1.5">
-          <BadgeInfo className="w-3.5 h-3.5" />
+      <div className="flex shrink-0 items-center gap-3">
+        <span className="hidden lg:inline-flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1.5">
+          <BadgeInfo aria-hidden="true" className="w-3.5 h-3.5" />
           模拟数据 · 面试概念验证 Demo
         </span>
-        <button
-          className="flex items-center gap-2 text-sm text-gray-700 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg px-3 py-2 transition-colors"
-          title="演示商家（虚构）"
+        <div
+          className="flex shrink-0 items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5"
+          data-testid="demo-merchant-label"
+          title="当前虚构演示商家（只读，不可切换）"
         >
-          <Store className="w-4 h-4 text-blue-500" />
-          安居焕新家装 · 北京
-          <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
-        </button>
+          <Store aria-hidden="true" className="w-4 h-4 shrink-0 text-blue-500" />
+          <span className="leading-tight">
+            <span className="block text-[10px] text-gray-400">当前演示商家</span>
+            <span className="block whitespace-nowrap text-sm text-gray-700">
+              安居焕新家装 · 北京
+            </span>
+          </span>
+        </div>
       </div>
     </header>
   );

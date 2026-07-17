@@ -31,14 +31,16 @@ Next.js 16 App Router (Turbopack)
 │   ├── data/kb.ts                ← 36 条家装知识（含禁止承诺/接管规则）
 │   ├── data/intents-config.ts    ← 12 意图配置 + 10 全局策略
 │   ├── data/mock.ts              ← 漏斗/趋势/诊断/会话/实验模拟数据
+│   ├── metricChange.ts           ← 指标方向、业务影响与有效线索成本纯函数
 │   ├── useKB.ts                  ← 知识库 localStorage 持久化 hook
 │   ├── sessionStore.ts           ← 模拟器/工作台共享会话、人工回复与线索状态 Store
 │   └── types.ts                  ← 全量类型定义
 ├── components/                   ← Sidebar / TopBar / ui / FunnelChart
 ├── tests/
 │   ├── engine.test.ts            ← Vitest 引擎单元测试（27 个）
-│   └── sessionStore.test.ts      ← Store/SSR/去重/持久化/同步单元测试（6 个）
-├── e2e/leadpilot.e2e.ts          ← Playwright Chromium 主链路（5 条）
+│   ├── sessionStore.test.ts      ← Store/SSR/去重/持久化/同步单元测试（6 个）
+│   └── metricChange.test.ts      ← 趋势方向/影响组合与成本口径测试（7 个）
+├── e2e/leadpilot.e2e.ts          ← Playwright Chromium 主链路与展示细节验收（7 条）
 ├── playwright.config.ts          ← 自动测试服务器、trace/video/失败截图配置
 └── scripts/                      ← README 截图与演示视频可复现采集脚本
 ```
@@ -109,8 +111,8 @@ EngineDecision（结构化 JSON）→ 聊天气泡 + 右侧决策面板 + 留资
 
 ## 6. 自动化验收与展示素材
 
-- `npm test`：27 个引擎单元测试 + 6 个 Session Store 单元测试，共 33 个；
-- `npm run test:e2e`：Playwright Chromium 覆盖价格咨询到动态留资、拒绝后不再展示、投诉转工作台并刷新恢复、快速切换防串话、重新开始取消在途回复，共 5 条；
+- `npm test`：27 个引擎单元测试 + 6 个 Session Store 测试 + 7 个指标方向与成本口径测试，共 40 个；
+- `npm run test:e2e`：Playwright Chromium 覆盖 5 条核心交互，以及六页静态商家标签/Header 响应式、Dashboard 趋势语义/成本公式/窄屏表格滚动，共 7 条；
 - `playwright.config.ts` 自动启动测试服务器，并在失败时保留 screenshot、trace 与 video；各测试开始前清空 localStorage，且拦截可选 LLM 路由，不依赖真实 API Key；
 - `scripts/capture-readme-screenshots.mjs` 从当前运行页面采集 Dashboard、Simulator、Workbench 三张 README PNG；
 - `scripts/capture-demo-video.mjs` 录制核心流程 WebM，README GIF 是从该次实机流程转换并核验的展示资产。

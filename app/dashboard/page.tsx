@@ -1,8 +1,9 @@
 "use client";
 
-import { Card, StatCard, Badge, MockDataNote } from "@/components/ui";
+import { Card, StatCard, Badge, ChangeIndicator, MockDataNote } from "@/components/ui";
 import FunnelChart from "@/components/FunnelChart";
 import { KPI_CARDS, TREND_7D, DIAGNOSIS, AD_GROUPS } from "@/lib/data/mock";
+import { calculateCostPerEffectiveLead } from "@/lib/metricChange";
 import {
   LineChart,
   Line,
@@ -13,7 +14,7 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from "recharts";
-import { AlertTriangle, AlertCircle, Info, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { AlertTriangle, AlertCircle, Info } from "lucide-react";
 
 const LEVEL_STYLE = {
   warn: { icon: AlertTriangle, cls: "text-amber-500", bg: "bg-amber-50 border-amber-200" },
@@ -95,37 +96,65 @@ export default function DashboardPage() {
 
       {/* 广告组表现 */}
       <Card title="广告组私信表现" extra={<Badge tone="amber">模拟数据</Badge>}>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="overflow-x-auto" data-testid="ad-group-table-scroll">
+          <table className="w-full min-w-[780px] text-sm">
             <thead>
               <tr className="text-xs text-gray-500 border-b border-gray-100">
                 <th className="text-left font-medium py-2 pr-4">广告组</th>
                 <th className="text-right font-medium py-2 px-4">点击</th>
                 <th className="text-right font-medium py-2 px-4">开口率</th>
                 <th className="text-right font-medium py-2 px-4">开口→留资率</th>
-                <th className="text-right font-medium py-2 px-4">线索成本</th>
-                <th className="text-right font-medium py-2 pl-4">趋势</th>
+                <th
+                  className="min-w-40 whitespace-nowrap text-right font-medium py-2 px-4"
+                  title="广告消耗 ÷ 有效线索数"
+                >
+                  单条有效线索成本
+                </th>
+                <th className="whitespace-nowrap text-right font-medium py-2 pl-4">
+                  综合表现趋势
+                </th>
               </tr>
             </thead>
             <tbody>
-              {AD_GROUPS.map((g) => (
-                <tr key={g.name} className="border-b border-gray-50 last:border-0">
-                  <td className="py-2.5 pr-4 text-gray-800">{g.name}</td>
-                  <td className="py-2.5 px-4 text-right tabular-nums">{g.clicks.toLocaleString()}</td>
-                  <td className="py-2.5 px-4 text-right tabular-nums">{g.openRate}%</td>
-                  <td className="py-2.5 px-4 text-right tabular-nums">{g.leadRate}%</td>
-                  <td className="py-2.5 px-4 text-right tabular-nums">¥{g.cost}</td>
-                  <td className="py-2.5 pl-4 text-right">
-                    {g.trend === "up" && <TrendingUp className="w-4 h-4 text-emerald-500 inline" />}
-                    {g.trend === "down" && <TrendingDown className="w-4 h-4 text-red-500 inline" />}
-                    {g.trend === "flat" && <Minus className="w-4 h-4 text-gray-400 inline" />}
-                  </td>
-                </tr>
-              ))}
+              {AD_GROUPS.map((g) => {
+                const effectiveLeadCost = calculateCostPerEffectiveLead(
+                  g.adSpend,
+                  g.validLeadCount,
+                );
+                const formattedCost = effectiveLeadCost?.toFixed(1) ?? "—";
+                const costFormula = `广告消耗 ¥${g.adSpend.toLocaleString("zh-CN", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })} ÷ ${g.validLeadCount} 条有效线索 = ¥${formattedCost}`;
+
+                return (
+                  <tr key={g.name} className="border-b border-gray-50 last:border-0">
+                    <td className="py-2.5 pr-4 text-gray-800">{g.name}</td>
+                    <td className="py-2.5 px-4 text-right tabular-nums">{g.clicks.toLocaleString()}</td>
+                    <td className="py-2.5 px-4 text-right tabular-nums">{g.openRate}%</td>
+                    <td className="py-2.5 px-4 text-right tabular-nums">{g.leadRate}%</td>
+                    <td
+                      className="py-2.5 px-4 text-right tabular-nums"
+                      data-testid="effective-lead-cost"
+                      title={costFormula}
+                    >
+                      ¥{formattedCost}
+                    </td>
+                    <td className="py-2.5 pl-4 text-right">
+                      <ChangeIndicator
+                        direction={g.performanceDirection}
+                        impact={g.performanceImpact}
+                        label={`${g.name}综合表现`}
+                        className="justify-end"
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
-        <MockDataNote />
+        <MockDataNote text="以上均为模拟数据；单条有效线索成本 = 广告消耗 ÷ 有效线索数。" />
       </Card>
     </div>
   );

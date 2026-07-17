@@ -1,7 +1,12 @@
 "use client";
 
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
-import { TrendingDown, TrendingUp, Inbox } from "lucide-react";
+import { TrendingDown, TrendingUp, Minus, Inbox } from "lucide-react";
+import {
+  getChangePresentation,
+  type ChangeDirection,
+  type ChangeImpact,
+} from "@/lib/metricChange";
 
 export function Card({
   children,
@@ -31,33 +36,76 @@ export function StatCard({
   label,
   value,
   delta,
-  up,
+  changeDirection,
+  changeImpact,
   hint,
 }: {
   label: string;
   value: string;
   delta?: string;
-  up?: boolean;
+  changeDirection?: ChangeDirection;
+  changeImpact?: ChangeImpact;
   hint?: string;
 }) {
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-4" title={hint}>
+    <div
+      className="bg-white rounded-xl border border-gray-200 p-4"
+      data-stat-label={label}
+      title={hint}
+    >
       <div className="text-xs text-gray-500">{label}</div>
       <div className="mt-1.5 flex items-baseline gap-2">
         <span className="text-2xl font-semibold text-gray-900 tabular-nums">{value}</span>
-        {delta && (
-          <span
-            className={`inline-flex items-center gap-0.5 text-xs font-medium ${
-              up ? "text-emerald-600" : "text-red-500"
-            }`}
-          >
-            {up ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-            {delta}
-          </span>
+        {delta && changeDirection && changeImpact && (
+          <ChangeIndicator
+            label={label}
+            value={delta}
+            direction={changeDirection}
+            impact={changeImpact}
+          />
         )}
       </div>
       {hint && <div className="mt-1 text-[11px] text-gray-400 truncate">{hint}</div>}
     </div>
+  );
+}
+
+const CHANGE_ICONS = {
+  up: TrendingUp,
+  down: TrendingDown,
+  flat: Minus,
+} as const;
+
+export function ChangeIndicator({
+  direction,
+  impact,
+  value,
+  label,
+  className = "",
+}: {
+  direction: ChangeDirection;
+  impact: ChangeImpact;
+  value?: string;
+  label?: string;
+  className?: string;
+}) {
+  const presentation = getChangePresentation(direction, impact);
+  const Icon = CHANGE_ICONS[presentation.icon];
+  const accessibleLabel = `${label ? `${label}：` : ""}${value ? `${value}，` : ""}${presentation.directionLabel}，${presentation.impactLabel}`;
+
+  return (
+    <span
+      aria-label={accessibleLabel}
+      className={`inline-flex items-center gap-0.5 text-xs font-medium ${presentation.colorClass} ${className}`}
+      data-testid="change-indicator"
+      data-direction={direction}
+      data-impact={impact}
+      data-icon={presentation.icon}
+      title={`${presentation.directionLabel} · ${presentation.impactLabel}`}
+    >
+      <Icon aria-hidden="true" className="w-3 h-3" />
+      {value}
+    </span>
   );
 }
 

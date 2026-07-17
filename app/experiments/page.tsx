@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Card, MockDataNote } from "@/components/ui";
+import { Badge, Card, ChangeIndicator, MockDataNote } from "@/components/ui";
 import {
   EXPERIMENT_DECISION_THRESHOLDS,
   EXPERIMENT_META,
@@ -158,8 +158,14 @@ export default function ExperimentsPage() {
                     <td className="py-2.5 px-3 text-right tabular-nums font-medium">
                       {m.isPrimary ? m.treatment.toFixed(1) : m.treatment}%
                     </td>
-                    <td className={`py-2.5 px-3 text-right tabular-nums font-semibold ${m.lift.startsWith("-") ? "text-emerald-600" : "text-emerald-600"}`}>
-                      {m.lift}
+                    <td className="py-2.5 px-3 text-right tabular-nums">
+                      <ChangeIndicator
+                        direction={m.changeDirection}
+                        impact={m.changeImpact}
+                        value={m.lift}
+                        label={m.metric}
+                        className="justify-end"
+                      />
                     </td>
                     <td className="py-2.5 px-3 text-gray-500 tabular-nums">{m.ci}</td>
                     <td className="py-2.5 pl-3 text-right">

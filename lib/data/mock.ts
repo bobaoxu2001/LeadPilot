@@ -1,4 +1,43 @@
 import type { DemoScenario, WaitingSession } from "../types";
+import {
+  calculateCostPerEffectiveLead,
+  type ChangeDirection,
+  type ChangeImpact,
+} from "../metricChange";
+
+type KpiCard = {
+  label: string;
+  value: string;
+  delta: string;
+  changeDirection: ChangeDirection;
+  changeImpact: ChangeImpact;
+  hint: string;
+};
+
+type AdGroupPerformance = {
+  name: string;
+  clicks: number;
+  openRate: number;
+  leadRate: number;
+  adSpend: number;
+  validLeadCount: number;
+  performanceDirection: ChangeDirection;
+  performanceImpact: ChangeImpact;
+};
+
+type ExperimentMetric = {
+  metric: string;
+  definition: string;
+  control: number;
+  treatment: number;
+  lift: string;
+  changeDirection: ChangeDirection;
+  changeImpact: ChangeImpact;
+  ci: string;
+  pValue: string;
+  significant: boolean;
+  isPrimary?: boolean;
+};
 
 // ===== Dashboard 模拟数据（全部为模拟数据）=====
 
@@ -12,15 +51,26 @@ export const FUNNEL_STEPS = [
   { key: "valid_lead", label: "有效线索", value: 690 },
 ];
 
-export const KPI_CARDS = [
-  { label: "今日私信进线", value: "8,200", delta: "+6.3%", up: true, hint: "广告点击带来的私信到达数" },
-  { label: "用户开口率", value: "61.0%", delta: "-4.2%", up: false, hint: "私信到达后发出首条消息的比例" },
-  { label: "有效会话率", value: "75.0%", delta: "+2.1%", up: true, hint: "命中有效业务意图，并至少完成一项有效业务动作的比例" },
-  { label: "开口→留资转化率", value: "18.4%", delta: "+1.8%", up: true, hint: "留资提交 / 用户开口（920 / 5,000）" },
-  { label: "有效线索率", value: "75.0%", delta: "+3.0%", up: true, hint: "留资中电话可联通且需求真实的比例" },
-  { label: "单条有效线索成本", value: "¥52.2", delta: "-8.5%", up: true, hint: "今日消耗 ¥36,018 / 690 条有效线索" },
-  { label: "AI 接待比例", value: "82.6%", delta: "+5.4%", up: true, hint: "由 AI 完成首响与主要接待的会话占比" },
-  { label: "商家平均首响时长", value: "4.2s", delta: "-63%", up: true, hint: "AI 接待下的平均首次响应时间" },
+export const DASHBOARD_COST_INPUTS = {
+  adSpend: 36018,
+  validLeadCount: 690,
+} as const;
+
+const dashboardCostPerEffectiveLead =
+  calculateCostPerEffectiveLead(
+    DASHBOARD_COST_INPUTS.adSpend,
+    DASHBOARD_COST_INPUTS.validLeadCount,
+  ) ?? 0;
+
+export const KPI_CARDS: KpiCard[] = [
+  { label: "今日私信进线", value: "8,200", delta: "+6.3%", changeDirection: "up", changeImpact: "positive", hint: "广告点击带来的私信到达数" },
+  { label: "用户开口率", value: "61.0%", delta: "-4.2%", changeDirection: "down", changeImpact: "negative", hint: "私信到达后发出首条消息的比例" },
+  { label: "有效会话率", value: "75.0%", delta: "+2.1%", changeDirection: "up", changeImpact: "positive", hint: "命中有效业务意图，并至少完成一项有效业务动作的比例" },
+  { label: "开口→留资转化率", value: "18.4%", delta: "+1.8%", changeDirection: "up", changeImpact: "positive", hint: "留资提交 / 用户开口（920 / 5,000）" },
+  { label: "有效线索率", value: "75.0%", delta: "+3.0%", changeDirection: "up", changeImpact: "positive", hint: "留资中电话可联通且需求真实的比例" },
+  { label: "单条有效线索成本", value: `¥${dashboardCostPerEffectiveLead.toFixed(1)}`, delta: "-8.5%", changeDirection: "down", changeImpact: "positive", hint: "广告消耗 ÷ 有效线索数（¥36,018 ÷ 690 = ¥52.2）" },
+  { label: "AI 接待比例", value: "82.6%", delta: "+5.4%", changeDirection: "up", changeImpact: "positive", hint: "由 AI 完成首响与主要接待的会话占比" },
+  { label: "商家平均首响时长", value: "4.2s", delta: "-63%", changeDirection: "down", changeImpact: "positive", hint: "AI 接待下的平均首次响应时间" },
 ];
 
 export const TREND_7D = [
@@ -54,11 +104,11 @@ export const DIAGNOSIS = [
   },
 ];
 
-export const AD_GROUPS = [
-  { name: "旧房翻新·工长直签", clicks: 3200, openRate: 52, leadRate: 14.1, cost: 61.3, trend: "down" },
-  { name: "整装套餐·拎包入住", clicks: 2800, openRate: 64, leadRate: 20.2, cost: 47.5, trend: "up" },
-  { name: "局部改造·厨卫焕新", clicks: 2100, openRate: 66, leadRate: 19.8, cost: 49.0, trend: "up" },
-  { name: "高端定制·设计驱动", clicks: 1900, openRate: 60, leadRate: 17.5, cost: 55.8, trend: "flat" },
+export const AD_GROUPS: AdGroupPerformance[] = [
+  { name: "旧房翻新·工长直签", clicks: 3200, openRate: 52, leadRate: 14.1, adSpend: 8520.7, validLeadCount: 139, performanceDirection: "down", performanceImpact: "negative" },
+  { name: "整装套餐·拎包入住", clicks: 2800, openRate: 64, leadRate: 20.2, adSpend: 11352.5, validLeadCount: 239, performanceDirection: "up", performanceImpact: "positive" },
+  { name: "局部改造·厨卫焕新", clicks: 2100, openRate: 66, leadRate: 19.8, adSpend: 9114, validLeadCount: 186, performanceDirection: "up", performanceImpact: "positive" },
+  { name: "高端定制·设计驱动", clicks: 1900, openRate: 60, leadRate: 17.5, adSpend: 7030.8, validLeadCount: 126, performanceDirection: "flat", performanceImpact: "neutral" },
 ];
 
 // ===== 私信模拟器：预设场景 =====
@@ -199,13 +249,13 @@ export const EXPERIMENT_META = {
   treatment: ["根据广告素材生成欢迎语", "根据用户意图生成快捷问题", "根据购买阶段和槽位完整度动态展示留资卡"],
 };
 
-export const EXPERIMENT_METRICS = [
-  { metric: "私信到达→有效线索", definition: "有效线索 / 私信到达（主指标）", control: 7.0, treatment: 9.2, lift: "+31.4%", ci: "[+18.0%, +44.8%]", pValue: "0.001", significant: true, isPrimary: true },
-  { metric: "用户开口率", definition: "用户开口 / 私信到达", control: 55, treatment: 61, lift: "+10.9%", ci: "[+8.2%, +13.6%]", pValue: "< 0.001", significant: true },
-  { metric: "有效会话率", definition: "有效会话 / 用户开口", control: 67, treatment: 75, lift: "+11.9%", ci: "[+9.1%, +14.7%]", pValue: "< 0.001", significant: true },
-  { metric: "留资提交率", definition: "留资提交 / 留资卡展示", control: 31, treatment: 39, lift: "+25.8%", ci: "[+20.4%, +31.2%]", pValue: "< 0.001", significant: true },
-  { metric: "有效线索率", definition: "有效线索 / 留资提交", control: 74, treatment: 80, lift: "+8.1%", ci: "[+4.9%, +11.3%]", pValue: "0.002", significant: true },
-  { metric: "无效线索率", definition: "无效线索 / 留资提交", control: 26, treatment: 20, lift: "-23.1%", ci: "[-28.6%, -17.6%]", pValue: "0.002", significant: true },
+export const EXPERIMENT_METRICS: ExperimentMetric[] = [
+  { metric: "私信到达→有效线索", definition: "有效线索 / 私信到达（主指标）", control: 7.0, treatment: 9.2, lift: "+31.4%", changeDirection: "up", changeImpact: "positive", ci: "[+18.0%, +44.8%]", pValue: "0.001", significant: true, isPrimary: true },
+  { metric: "用户开口率", definition: "用户开口 / 私信到达", control: 55, treatment: 61, lift: "+10.9%", changeDirection: "up", changeImpact: "positive", ci: "[+8.2%, +13.6%]", pValue: "< 0.001", significant: true },
+  { metric: "有效会话率", definition: "有效会话 / 用户开口", control: 67, treatment: 75, lift: "+11.9%", changeDirection: "up", changeImpact: "positive", ci: "[+9.1%, +14.7%]", pValue: "< 0.001", significant: true },
+  { metric: "留资提交率", definition: "留资提交 / 留资卡展示", control: 31, treatment: 39, lift: "+25.8%", changeDirection: "up", changeImpact: "positive", ci: "[+20.4%, +31.2%]", pValue: "< 0.001", significant: true },
+  { metric: "有效线索率", definition: "有效线索 / 留资提交", control: 74, treatment: 80, lift: "+8.1%", changeDirection: "up", changeImpact: "positive", ci: "[+4.9%, +11.3%]", pValue: "0.002", significant: true },
+  { metric: "无效线索率", definition: "无效线索 / 留资提交", control: 26, treatment: 20, lift: "-23.1%", changeDirection: "down", changeImpact: "positive", ci: "[-28.6%, -17.6%]", pValue: "0.002", significant: true },
 ];
 
 export const EXPERIMENT_DECISION_THRESHOLDS = [
