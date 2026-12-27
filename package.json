@@ -25,14 +25,14 @@
   "devDependencies": {
     "@playwright/test": "^1.61.1",
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@types/node": "^24.13.3",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "10.17.0",
     "eslint-config-next": "16.4.5",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^4.1.10"
+    "vitest": "5.1.2"
   },
   "overrides": {
     "postcss": "8.5.32",
@@ -44,6 +44,10 @@
     },
     "eslint-plugin-import": {
       "eslint": "$eslint"
-    }
+    },
+    "cross-spawn": "7.1.2"
+  },
+  "allowScripts": {
+    "fsevents": false
   }
 }
